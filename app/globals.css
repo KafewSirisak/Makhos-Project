@@ -19,111 +19,87 @@
   }
 }
 
-body{
-  margin:0;
-  font-family:Arial;
-  background:#3b2a1a;
+
+
+/* reset */
+body {
+  margin: 0;
+  padding: 0;
+  font-family: serif;
 }
 
-.checker-bg{
-  height:100vh;
-  display:flex;
-  justify-content:center;
-  align-items:center;
-
-  /* background:
-  linear-gradient(45deg,#8b5a2b 25%, transparent 25%),
-  linear-gradient(-45deg,#8b5a2b 25%, transparent 25%),
-  linear-gradient(45deg, transparent 75%, #8b5a2b 75%),
-  linear-gradient(-45deg, transparent 75%, #8b5a2b 75%); */
-
-  background-size:60px 60px;
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
 }
 
-.login-card{
-  width:360px;
-  padding:30px;
-  border-radius:10px;
-  background:#f5e6d3;
+/* พื้นหลัง */
+.container {
+  width: 100%;
+  height: 100vh;
+  background-image: url("/bg.jpg");
+  background-size: cover;
+  background-position: center;
+  display: flex;
+  justify-content: center;
+  align-items: center;
 }
 
-.input{
-  width:100%;
-  padding:10px;
-  margin:8px 0;
+/* กล่องกลาง (แก้แล้ว: เอาพื้นหลังออก) */
+.overlay {
+  text-align: center;
+  background: transparent; /* ✅ เอาพื้นหลังออก */
+  padding: 40px;
+  border-radius: 20px;
 }
 
-.button{
-  width:100%;
-  padding:10px;
-  background:#6b3f1f;
-  color:white;
-  border:none;
-  cursor:pointer;
+/* โลโก้ */
+.logo {
+  margin-bottom: 30px;
+  filter: drop-shadow(2px 4px 6px black);
 }
 
-.menu-button{
-
-width:100%;
-padding:14px;
-margin:10px 0;
-
-font-size:16px;
-
-background:#6b3f1f;
-color:white;
-
-border:none;
-border-radius:6px;
-
-cursor:pointer;
-
+/* กลุ่มปุ่ม */
+.buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  align-items: center;
 }
 
-.menu-button:hover{
-
-background:#8b5a2b;
-
+/* ปุ่มภาพ */
+.imgBtn {
+  position: relative;
+  width: 260px;
+  cursor: pointer;
+  transition: 0.2s;
+  background: transparent; /* ✅ กันพลาด */
 }
 
-.game-container{
-display:flex;
-flex-direction:column;
-align-items:center;
+/* ปรับให้รองรับ Next/Image */
+.imgBtn img {
+  width: 100%;
+  height: auto;
+  display: block;
 }
 
-.board{
-display:grid;
-grid-template-columns:repeat(8,70px);
+/* ข้อความบนปุ่ม */
+.imgBtn span {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 26px;
+  font-weight: bold;
+  color: black;
 }
 
-.square{
-width:70px;
-height:70px;
-display:flex;
-justify-content:center;
-align-items:center;
-cursor:pointer;
+/* เอฟเฟกต์ */
+.imgBtn:hover {
+  transform: scale(1.05);
 }
 
-.light{
-background:#f5f5dc;
-}
-
-.dark{
-background:brown;
-}
-
-.piece{
-width:45px;
-height:45px;
-border-radius:50%;
-}
-
-.red{
-background:#e63946;
-}
-
-.black{
-background:black;
+.imgBtn:active {
+  transform: scale(0.95);
 }

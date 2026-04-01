@@ -1,58 +1,49 @@
-"use client"
+"use client";
 
-import Link from "next/link"
+import { useRouter } from "next/navigation";
+import Image from "next/image";
 
-export default function LoginPage(){
+export default function HomePage() {
+  const router = useRouter();
 
-function handleLogin(e){
-e.preventDefault()
-alert("Login success")
-}
+  return (
+    <div className="container">
+      <div className="overlay">
 
-return(
+        {/* โลโก้ */}
+        <Image
+          src="/logo.jpg"
+          alt="Makhos Logo"
+          width={320}
+          height={140}
+          className="logo"
+        />
 
-<div className="checker-bg">
+        {/* ปุ่ม */}
+        <div className="buttons">
 
-<div className="login-card">
+          <div className="imgBtn" onClick={() => router.push("/lobby")}>
+            <Image
+              src="/btn.jpg"
+              alt="Play"
+              width={260}
+              height={90}
+            />
+            <span>Play</span>
+          </div>
 
-<h2>Checkers Login</h2>
+          <div className="imgBtn" onClick={() => router.push("/login")}>
+            <Image
+              src="/btn.jpg"
+              alt="Login"
+              width={260}
+              height={90}
+            />
+            <span>Log In</span>
+          </div>
 
-<form onSubmit={handleLogin}>
-
-<input
-className="input"
-type="text"
-placeholder="Username"
-/>
-
-<input
-className="input"
-type="password"
-placeholder="Password"
-/>
-
-<button className="button">
-Login
-</button>
-
-</form>
-
-<br/>
-
-<Link href="/register">
-Create Account
-</Link>
-
-<br/>
-
-<Link href="/forgot-password">
-Forgot Password
-</Link>
-
-</div>
-
-</div>
-
-)
-
+        </div>
+      </div>
+    </div>
+  );
 }
