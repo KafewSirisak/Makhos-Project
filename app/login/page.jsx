@@ -6,7 +6,18 @@ import Image from "next/image";
 export default function HomePage() {
   const router = useRouter();
 
+  const handlePlay = () => {
+    const isLogin = localStorage.getItem("login");
+
+    if (isLogin) {
+      router.push("/lobby");   // login แล้ว → เข้า lobby
+    } else {
+      router.push("/login");   // ยังไม่ login → ไป login
+    }
+  };
+
   return (
+    
     <div className="container">
       <div className="overlay">
 
@@ -14,8 +25,8 @@ export default function HomePage() {
         <Image
           src="/logo.jpg"
           alt="Makhos Logo"
-          width={320}
-          height={140}
+          width={400}
+          height={340}
           className="logo"
         />
 
@@ -25,21 +36,21 @@ export default function HomePage() {
           <div className="imgBtn" onClick={() => router.push("/lobby")}>
             <Image
               src="/btn.jpg"
-              alt="Play"
+              alt="เล่นเลย"
               width={260}
               height={90}
             />
-            <span>Play</span>
+            <span>เล่นเลย</span>
           </div>
 
           <div className="imgBtn" onClick={() => router.push("/login")}>
             <Image
               src="/btn.jpg"
-              alt="Login"
+              alt="เข้าสู่ระบบ"
               width={260}
               height={90}
             />
-            <span>Log In</span>
+            <span>เข้าสู่ระบบ</span>
           </div>
 
         </div>

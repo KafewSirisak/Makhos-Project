@@ -1,66 +1,85 @@
 "use client"
 
 import { useRouter } from "next/navigation"
+import Image from "next/image"
 
 export default function Lobby(){
-
-const router = useRouter()
+    const router = useRouter()
 
 return(
+  <div className="gamePage">
 
-<div className="checker-bg">
+    {/* โปรไฟล์ */}
+   <div className="profile">
+        <img src="/profile.avif" className="avatar" width={200} height={200} alt="avatar" />
+        <div className="info">
+            <div className="name">Haowplee</div>
+            <div className="id">12345678</div>
+         </div>
+    </div>
 
-<div className="login-card">
+    {/* ปุ่มออก */}
+   <div className="logoutBtn" onClick={() => router.push("/")}>
+        <Image src="/logout.png" width={100} height={100} alt="logout-btn" />
+        <div className="iconCenter">
+            <Image src="/logoutic.png" className="logoutic" width={40} height={40} alt="logout-icon" />
+        </div>
+    </div>
 
-<h1 style={{textAlign:"center"}}>
-♟ Checkers Online
-</h1>
+    {/* กระดาน */}
+    <div className="board">
+        <img src="/board.jpg"  alt="board" />
+    </div>
 
-<button
-className="menu-button"
-onClick={()=>router.push("/game-online")}
->
-Play Online
-</button>
+    {/* เมนู */}
+    <div className="menuRight">
+    
+      {/* เล่นออนไลน์ */}
+        <div className="imgBtn" onClick={() => router.push("/online")}>
+            <Image
+                src="/btn.jpg"
+                fill
+                alt="เล่นออนไลน์" 
+                style={{ objectFit: "cover" }}/>
+            <span>เล่นออนไลน์</span>
+        </div>
 
-<button
-className="menu-button"
-onClick={()=>router.push("/game-ai")}
->
-Play vs AI
-</button>
+        {/* ปุ่มเล่นกับบอท*/}
+        <div className="imgBtn" onClick={() => router.push("/ai")}>
+            <Image src="/btn.jpg"
+              fill
+              alt="เล่น vs AI"
+              style={{ objectFit: "cover" }}/>
+            <span>เล่น vs AI</span>
+        </div>
 
-<button
-className="menu-button"
-onClick={()=>router.push("/ranking")}
->
-Ranking
-</button>
+    </div>
 
-<button
-className="menu-button"
-onClick={()=>router.push("/history")}
->
-Match History
-</button>
+      {/* เมนูล่าง */}
+      <div className="bottomMenu">
 
-<button
-className="menu-button"
-onClick={()=>router.push("/profile")}
->
-Profile
-</button>
+    
+        <div className="imgBtnsmall">
+          <img src="/smallbtn.png"   alt="setting" />
+          <div className="iconGroup">
+            <img src="/setting.png"    alt="setting" />
+            <span>ตั้งค่า</span>
+          </div>
+        </div>
 
-<button
-className="menu-button"
-onClick={()=>router.push("/login")}
->
-Logout
-</button>
+      {/* ปุ่มเเจ้งระบบ */}
+      <div className="imgBtnsmall">
+        <img src="/smallbtn.png"   alt="notify" />
 
-</div>
+        <div className="iconGroup">
+          <img src="/bell.png"    alt="bell" />
+          <span>แจ้งระบบ</span>
+        </div>
+      </div>
+    
+    </div>
 
-</div>
+  </div>
 
 )
 
