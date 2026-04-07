@@ -34,6 +34,7 @@ body {
   box-sizing: border-box;
 }
 
+/*-----------------login----------------*/
 /* พื้นหลัง */
 .container {
   width: 100%;
@@ -108,7 +109,7 @@ body {
 }
 
 
-/*lobby*/
+/*-----------------lobby----------------*/
 .gamePage {
   width: 100%;
   height: 100vh;
@@ -261,7 +262,7 @@ body {
   transform: scale(0.95);
 }
 
-/* icon + text */
+/* icon + text ตั้งค่า*/
 .iconGroup {
   position: absolute;
   inset: 0;
@@ -287,7 +288,7 @@ body {
   text-shadow: 2px 2px 6px rgba(0,0,0,0.7);
 }
 
-/*game ai*/
+/*-----------------game ai----------------*/
 .gamePage {
   width: 100%;
   height: 100vh;
@@ -395,4 +396,69 @@ body {
   color: black;
 
   text-shadow: 2px 2px 6px rgba(0,0,0,0.6); /*เงาอักษร*/
+}
+
+
+/*-----------------frist----------------*/
+.containerf {
+  width: 100%;
+  height: 100vh;
+  background-image: url("/pglobby.jpg");
+  background-size: cover;
+  background-position: center;
+
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+/* กระดานไม้ */
+.panel {
+  position: relative;
+  width: 500px;
+  height: 400px;
+  background-image: url('/box.png');
+  background-size: cover;
+  background-position: center;
+}
+
+/* ข้อความ */
+.titleText {
+  position: absolute;
+  top: 50px;
+  width: 100%;
+  text-align: center;
+  font-size: 36px;
+  font-weight: bold;
+}
+
+/* ปุ่ม */
+.btn {
+  position: absolute;
+  width: 100px;
+  height: 100px;
+  border: none;
+  background: none;
+  cursor: pointer;
+}
+
+/* ตำแหน่งปุ่ม */
+.redBtn {
+  bottom: 60px;
+  left: 100px;
+}
+
+.whiteBtn {
+  bottom: 60px;
+  right: 100px;
+}
+
+/* ฝา */
+.cap {
+  position: absolute;
+  top: 40%;
+  left: 40%;
+  transform: translate(-50%, -50%) scale(1.2);
+
+  filter: drop-shadow(0 4px 4px rgba(0,0,0,0.4));
 }

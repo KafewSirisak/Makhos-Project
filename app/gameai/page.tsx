@@ -35,7 +35,7 @@ return(
     <div className="menuRightg">
     
       {/* เล่นออนไลน์ */}
-        <div className="imgBtng" onClick={() => router.push("/easy")}>
+        <div className="imgBtng" onClick={() => router.push("/first")}>
             <Image
                 src="/btng.jpg"
                 fill
@@ -45,7 +45,7 @@ return(
         </div>
 
         {/* ปุ่มเล่นกับบอท*/}
-        <div className="imgBtng" onClick={() => router.push("/normal")}>
+        <div className="imgBtng" onClick={() => router.push("/first")}>
             <Image src="/btng.jpg"
               fill
               alt="Normal"
@@ -54,7 +54,7 @@ return(
         </div>
 
         {/* ปุ่มเล่นกับบอท*/}
-        <div className="imgBtng" onClick={() => router.push("/hard")}>
+        <div className="imgBtng" onClick={() => router.push("/first")}>
             <Image src="/btng.jpg"
               fill
               alt="Hard"
@@ -63,7 +63,7 @@ return(
         </div>
 
         {/* ปุ่มเล่นกับบอท*/}
-        <div className="imgBtng" onClick={() => router.push("/expert")}>
+        <div className="imgBtng" onClick={() => router.push("/first")}>
             <Image src="/btng.jpg"
               fill
               alt="Expert"
