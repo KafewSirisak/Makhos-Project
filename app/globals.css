@@ -107,6 +107,8 @@ body {
   transform: scale(0.95);
 }
 
+
+/*lobby*/
 .gamePage {
   width: 100%;
   height: 100vh;
@@ -161,7 +163,7 @@ body {
 /*iconlogout*/
 .iconCenter {
   position: absolute;
-  top: 50%;
+  top: 40%;
   left: 50%;
   transform: translate(-50%, -50%);
 }
@@ -283,4 +285,114 @@ body {
   color: black;
 
   text-shadow: 2px 2px 6px rgba(0,0,0,0.7);
+}
+
+/*game ai*/
+.gamePage {
+  width: 100%;
+  height: 100vh;
+  background-image: url("/pglobby.jpg");
+  background-size: cover;
+  background-position: center;
+  display: flex;
+
+  position: relative;
+}
+
+/* โปรไฟล์ */
+.profileg {
+  position: absolute;
+  top: 90px;
+  left: 80px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 15px;            
+  background: linear-gradient(#c07a2c, #8a4d12);
+  padding: 10px 20px;
+  border-radius: 50px;
+}
+
+/*รูปโปรไฟล์*/
+.avatar {
+  width: 70px;
+  height: 70px;        
+  border-radius: 50%;  /* วงกลม */
+  object-fit: cover;   /* ภาพเบี้ยว */
+  flex-shrink: 0;
+}
+
+.name {
+  font-weight: bold;
+  font-size: 25px;
+}
+
+.id {
+  font-size: 16px;
+}
+
+/* ปุ่มออก */
+.retrunBtn {
+  position: absolute;
+  top: 30px;
+  left: 30px;
+  width: 70px;
+}
+
+/*iconre*/
+.iconre {
+  position: absolute;
+  top: 40%;
+  left: 50%;
+  width: 50px;
+  height: auto;
+  transform: translate(-50%, -50%);
+}
+ 
+
+/* กระดาน */
+.boardg {
+  position: absolute;
+  left: 200px;
+  top: 400px;
+  transform: translateY(-40%);
+}
+
+.boardg img {
+  width: 450px;
+  height: auto;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+  border-radius: 5px;
+}
+
+/* เมนูขวา */
+.menuRightg {
+  position: absolute;
+  right: 200px;
+  top: 60%;
+  transform: translateY(-50%);
+  
+  display: flex;
+  flex-direction: column;
+  gap: 5px;  /*ช่องว่างอัการ*/
+}
+
+.imgBtng {
+  position: relative;
+  width: 360px;   
+  height: 120px;  
+  cursor: pointer;
+}
+
+.imgBtng span {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  
+  font-size: 38px;
+  font-weight: bold;
+  color: black;
+
+  text-shadow: 2px 2px 6px rgba(0,0,0,0.6); /*เงาอักษร*/
 }

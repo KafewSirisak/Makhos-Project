@@ -7,13 +7,9 @@ export default function HomePage() {
   const router = useRouter();
 
   const handlePlay = () => {
-    const isLogin = localStorage.getItem("login");
+    router.push("/lobby")
 
-    if (isLogin) {
-      router.push("/lobby");   // login แล้ว → เข้า lobby
-    } else {
-      router.push("/login");   // ยังไม่ login → ไป login
-    }
+    
   };
 
   return (

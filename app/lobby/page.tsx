@@ -1,10 +1,15 @@
 "use client"
 
-import { useRouter } from "next/navigation"
-import Image from "next/image"
+import { useRouter } from "next/navigation";
+import Image from "next/image";
 
-export default function Lobby(){
-    const router = useRouter()
+export default function Lobby() {
+  const router = useRouter()
+
+  const handlePlay = () => {
+    router.push("/gameai") // หรือ "token"
+  }
+
 
 return(
   <div className="gamePage">
@@ -19,7 +24,7 @@ return(
     </div>
 
     {/* ปุ่มออก */}
-   <div className="logoutBtn" onClick={() => router.push("/")}>
+   <div className="logoutBtn" onClick={() => router.push("/login")}>
         <Image src="/logout.png" width={100} height={100} alt="logout-btn" />
         <div className="iconCenter">
             <Image src="/logoutic.png" className="logoutic" width={40} height={40} alt="logout-icon" />
@@ -35,23 +40,24 @@ return(
     <div className="menuRight">
     
       {/* เล่นออนไลน์ */}
-        <div className="imgBtn" onClick={() => router.push("/online")}>
-            <Image
-                src="/btn.jpg"
-                fill
-                alt="เล่นออนไลน์" 
-                style={{ objectFit: "cover" }}/>
-            <span>เล่นออนไลน์</span>
-        </div>
+      <div className="imgBtn" onClick={() => router.push("/online")}>
+          <Image
+            src="/btn.jpg"
+            fill
+            alt="เล่นออนไลน์" 
+            style={{ objectFit: "cover" }}/>
+          <span>เล่นออนไลน์</span>
+      </div>
 
-        {/* ปุ่มเล่นกับบอท*/}
-        <div className="imgBtn" onClick={() => router.push("/ai")}>
-            <Image src="/btn.jpg"
-              fill
-              alt="เล่น vs AI"
-              style={{ objectFit: "cover" }}/>
-            <span>เล่น vs AI</span>
-        </div>
+      {/* ปุ่มเล่นกับบอท*/}
+      <div className="imgBtn" onClick={handlePlay}>
+        <Image 
+          src="/btn.jpg"
+          fill
+          alt="เล่น vs AI"
+          style={{ objectFit: "cover" }}/>
+        <span>เล่น vs AI</span>
+      </div>
 
     </div>
 
