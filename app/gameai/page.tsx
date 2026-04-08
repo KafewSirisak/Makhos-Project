@@ -64,7 +64,7 @@ const Lobby: FC = () => {
           <div
             key={item.level}
             className="imgBtng"
-            onClick={() => router.push(`/level/${item.level}/first`)} // ✅ แก้ตรงนี้
+            onClick={() => router.push(`/level/${item.level}/first`)} 
           >
             <Image
               src="/btng.jpg"

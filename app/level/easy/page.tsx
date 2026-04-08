@@ -2,6 +2,7 @@
 
 import { FC, useEffect, useState } from "react";
 import Image from "next/image";
+import { useRouter } from "next/navigation";
 
 type Piece = "red" | "black" | null;
 type Board = Piece[][];
@@ -30,11 +31,14 @@ const createBoard = (): Board => {
 };
 
 const Home: FC = () => {
-  /* ---------- state ---------- */
-  const [time, setTime] = useState<number>(0);
-  const [boardState] = useState<Board>(createBoard());
+  const router = useRouter();
 
-  /* ---------- timer (นับขึ้น) ---------- */
+  const [time, setTime] = useState<number>(0);
+  const [boardState, setBoardState] = useState<Board>(createBoard());
+  const [selected, setSelected] = useState<{ row: number; col: number } | null>(null);
+  const [turn, setTurn] = useState<"red" | "black">("red");
+
+  /* ---------- timer ---------- */
   useEffect(() => {
     const timer = setInterval(() => {
       setTime((prev) => prev + 1);
@@ -43,15 +47,101 @@ const Home: FC = () => {
     return () => clearInterval(timer);
   }, []);
 
-  /* ---------- แปลงเวลา ---------- */
   const minutes = Math.floor(time / 60);
   const seconds = time % 60;
+
+  /* ---------- นับหมาก ---------- */
+  const countPieces = (board: Board) => {
+    let red = 0;
+    let black = 0;
+
+    board.forEach((row) => {
+      row.forEach((cell) => {
+        if (cell === "red") red++;
+        if (cell === "black") black++;
+      });
+    });
+
+    return { red, black };
+  };
+
+  /* ---------- เช็คจบเกม ---------- */
+  const checkGameEnd = (board: Board) => {
+    const { red, black } = countPieces(board);
+
+    if (red === 0 || black === 0) {
+      const result = red > black ? "win" : "lose"; // 🔴 คือผู้เล่น
+      setTimeout(() => {
+        router.push(`/level/easy/result?result=${result}`);
+      }, 800);
+    }
+  };
+
+  /* ---------- click ---------- */
+  const handleClick = (row: number, col: number) => {
+    const piece = boardState[row][col];
+
+    // เลือกหมาก
+    if (piece && piece === turn) {
+      setSelected({ row, col });
+      return;
+    }
+
+    if (selected) {
+      const newBoard = boardState.map((r) => [...r]);
+
+      const from = selected;
+      const to = { row, col };
+
+      const movingPiece = newBoard[from.row][from.col];
+      if (!movingPiece) return;
+
+      const dr = to.row - from.row;
+      const dc = to.col - from.col;
+
+      // เดิน
+      if (Math.abs(dr) === 1 && Math.abs(dc) === 1 && !newBoard[to.row][to.col]) {
+        newBoard[to.row][to.col] = movingPiece;
+        newBoard[from.row][from.col] = null;
+
+        setBoardState(newBoard);
+        setSelected(null);
+        setTurn(turn === "red" ? "black" : "red");
+
+        checkGameEnd(newBoard);
+        return;
+      }
+
+      // กิน
+      if (Math.abs(dr) === 2 && Math.abs(dc) === 2) {
+        const midRow = (from.row + to.row) / 2;
+        const midCol = (from.col + to.col) / 2;
+        const middlePiece = newBoard[midRow][midCol];
+
+        if (
+          middlePiece &&
+          middlePiece !== movingPiece &&
+          !newBoard[to.row][to.col]
+        ) {
+          newBoard[to.row][to.col] = movingPiece;
+          newBoard[from.row][from.col] = null;
+          newBoard[midRow][midCol] = null;
+
+          setBoardState(newBoard);
+          setSelected(null);
+          setTurn(turn === "red" ? "black" : "red");
+
+          checkGameEnd(newBoard);
+        }
+      }
+    }
+  };
+
+  const { red, black } = countPieces(boardState);
 
   return (
     <div style={styles.page}>
       <div style={styles.container}>
-
-        {/* Timer บน */}
         <Timer minutes={minutes} seconds={seconds} />
 
         {/* กระดาน */}
@@ -63,9 +153,14 @@ const Home: FC = () => {
               return (
                 <div
                   key={`${row}-${col}`}
+                  onClick={() => handleClick(row, col)}
                   style={{
                     ...styles.cell,
                     background: isDark ? "#8B5A2B" : "#DEB887",
+                    outline:
+                      selected?.row === row && selected?.col === col
+                        ? "3px solid yellow"
+                        : "none",
                   }}
                 >
                   {piece && (
@@ -82,32 +177,24 @@ const Home: FC = () => {
           )}
         </div>
 
-        {/* Timer ล่าง */}
-        <Timer minutes={minutes} seconds={seconds} />
+        {/* จำนวนหมาก */}
+        <div style={{ color: "white", fontWeight: "bold" }}>
+          🔴 Red: {red} | ⚫ Black: {black}
+        </div>
 
+        <Timer minutes={minutes} seconds={seconds} />
       </div>
 
-      {/* โปรไฟล์ */}
       <Profile position="left" name="user1" id="12345678" />
       <Profile position="right" name="user2" id="12345678" />
     </div>
   );
 };
 
-/* ---------- Timer Component ---------- */
-type TimerProps = {
-  minutes: number;
-  seconds: number;
-};
-
-const Timer: FC<TimerProps> = ({ minutes, seconds }) => (
+/* ---------- Timer ---------- */
+const Timer: FC<{ minutes: number; seconds: number }> = ({ minutes, seconds }) => (
   <div style={styles.timer}>
-    <Image
-      src="/timer.png"
-      alt="timer-bg"
-      fill
-      style={{ objectFit: "cover" }}
-    />
+    <Image src="/timer.png" alt="timer-bg" fill style={{ objectFit: "cover" }} />
     <span style={styles.timerText}>
       {`${minutes.toString().padStart(2, "0")}:${seconds
         .toString()
@@ -116,14 +203,12 @@ const Timer: FC<TimerProps> = ({ minutes, seconds }) => (
   </div>
 );
 
-/* ---------- Profile Component ---------- */
-type ProfileProps = {
-  name: string;
-  id: string;
-  position: "left" | "right";
-};
-
-const Profile: FC<ProfileProps> = ({ name, id, position }) => (
+/* ---------- Profile ---------- */
+const Profile: FC<{ name: string; id: string; position: "left" | "right" }> = ({
+  name,
+  id,
+  position,
+}) => (
   <div style={position === "left" ? styles.profileLeft : styles.profileRight}>
     <div style={styles.profileBox}>
       <div style={styles.avatar}>
@@ -146,9 +231,7 @@ const Profile: FC<ProfileProps> = ({ name, id, position }) => (
 export default Home;
 
 /* ---------- Styles ---------- */
-type Styles = Record<string, React.CSSProperties>;
-
-const styles: Styles = {
+const styles: Record<string, React.CSSProperties> = {
   page: {
     height: "100vh",
     backgroundImage: "url('/pglobby.jpg')",
@@ -158,7 +241,6 @@ const styles: Styles = {
     backgroundBlendMode: "darken",
     position: "relative",
   },
-
   container: {
     display: "flex",
     flexDirection: "column",
@@ -167,30 +249,25 @@ const styles: Styles = {
     height: "100%",
     gap: "10px",
   },
-
   board: {
     display: "grid",
     gridTemplateColumns: "repeat(8, 60px)",
     gridTemplateRows: "repeat(8, 60px)",
     border: "6px solid #5C4033",
-    boxShadow: "0 0 20px rgba(0,0,0,0.7)",
   },
-
   cell: {
     width: "60px",
     height: "60px",
     display: "flex",
     justifyContent: "center",
     alignItems: "center",
+    cursor: "pointer",
   },
-
   piece: {
     width: "40px",
     height: "40px",
     borderRadius: "50%",
-    boxShadow: "0 2px 5px rgba(0,0,0,0.5)",
   },
-
   timer: {
     position: "relative",
     width: "200px",
@@ -199,27 +276,22 @@ const styles: Styles = {
     justifyContent: "center",
     alignItems: "center",
   },
-
   timerText: {
     position: "relative",
     zIndex: 1,
     color: "white",
     fontWeight: "bold",
-    fontSize: "16px",
   },
-
   profileLeft: {
     position: "absolute",
     top: "20px",
     left: "20px",
   },
-
   profileRight: {
     position: "absolute",
     bottom: "20px",
     right: "20px",
   },
-
   profileBox: {
     display: "flex",
     alignItems: "center",
@@ -227,10 +299,7 @@ const styles: Styles = {
     padding: "12px 20px",
     background: "linear-gradient(135deg, #c07a2c, #8a4d12)",
     borderRadius: "50px",
-    minWidth: "200px",
-    maxWidth: "240px",
   },
-
   avatar: {
     position: "relative",
     width: "70px",
@@ -238,23 +307,14 @@ const styles: Styles = {
     borderRadius: "50%",
     overflow: "hidden",
   },
-
   info: {
     display: "flex",
     flexDirection: "column",
-    maxWidth: "120px",
   },
-
   name: {
     fontWeight: "bold",
-    fontSize: "16px",
-    whiteSpace: "nowrap",
-    overflow: "hidden",
-    textOverflow: "ellipsis",
   },
-
   id: {
     fontSize: "14px",
-    opacity: 0.8,
   },
-};
+};                           

@@ -15,6 +15,12 @@ const Lobby: FC = () => {
     router.push(path)
   }
 
+  const players = [
+    { name: "Haowplee", score: 1000 },
+    { name: "TEP", score: 500 },
+    { name: "LNW", score: 200 },
+  ]
+
   return (
     <div className="gamePage">
 
@@ -58,6 +64,33 @@ const Lobby: FC = () => {
           width={800}
           height={600}
         />
+      </div>
+
+      {/* กล่องจัดอันดับ */}
+      <div className="rankingBox">
+        <div className="rankingHeader">
+          <Image
+            src="/crown.png" 
+            width={120}
+            height={100}
+            alt="crown"
+          />
+          <span>อันดับ</span>
+        </div>
+
+        <hr />
+
+        <div className="rankingList">
+          {players.map((player, index) => (
+            <div key={index} className="rankingItem">
+              <div className="left">
+                <span className="rank">{index + 1}</span>
+                <span>{player.name}</span>
+              </div>
+              <span className="score">{player.score}</span>
+            </div>
+          ))}
+        </div>
       </div>
 
       {/* เมนู */}
@@ -112,7 +145,6 @@ const Lobby: FC = () => {
           </div>
         </div>
 
-        {/* ปุ่มแจ้งระบบ */}
         <div className="imgBtnsmall">
           <Image
             src="/smallbtn.png"

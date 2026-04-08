@@ -26,7 +26,7 @@ const WhoFirstPage: FC = () => {
     <div className="containerf">
       <div className="panel">
 
-        <div className="titleText">เลือกเล่น ({level})</div>
+        <div className="titleText">เลือกเล่น</div>
 
         {/* ปุ่มแดง */}
         <button
