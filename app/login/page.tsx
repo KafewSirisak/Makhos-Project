@@ -1,19 +1,17 @@
 "use client";
 
+import { FC } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 
-export default function HomePage() {
-  const router = useRouter();
+const HomePage: FC = () => {
+  const router = useRouter(); //เปลี่ยนหน้า
 
-  const handlePlay = () => {
-    router.push("/lobby")
-
-    
+  const handleNavigate = (path: string): void => {
+    router.push(path);
   };
 
   return (
-    
     <div className="container">
       <div className="overlay">
 
@@ -29,7 +27,10 @@ export default function HomePage() {
         {/* ปุ่ม */}
         <div className="buttons">
 
-          <div className="imgBtn" onClick={() => router.push("/lobby")}>
+          <div
+            className="imgBtn"
+            onClick={(): void => handleNavigate("/lobby")} //คลิกไปหน้า lobby
+          >
             <Image
               src="/btn.jpg"
               alt="เล่นเลย"
@@ -39,7 +40,10 @@ export default function HomePage() {
             <span>เล่นเลย</span>
           </div>
 
-          <div className="imgBtn" onClick={() => router.push("/login")}>
+          <div
+            className="imgBtn"
+            onClick={(): void => handleNavigate("/login")}
+          >
             <Image
               src="/btn.jpg"
               alt="เข้าสู่ระบบ"
@@ -53,4 +57,6 @@ export default function HomePage() {
       </div>
     </div>
   );
-}
+};
+
+export default HomePage;

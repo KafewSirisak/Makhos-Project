@@ -219,26 +219,27 @@ body {
 
 /* ปุ่มล่าง */
 .bottomMenu {
-  position: absolute; 
-  bottom: 2px;
+  position: absolute;
+  bottom: 20px;
 
-  left: 55%;
-  
+  left: 83%;
+  transform: translateX(-79%);  /*  กลางจริง */
+
   display: flex;
-  gap: 5px;
-
+  gap: 2px; /* ปรับระยะห่างตรงนี้ */
 }
 
 /* ปุ่มเล็ก */
 .imgBtnsmall {
-  width: 300px;
-  height: 150px;
+  width: 250px;
+  height: 120px;
   position: relative;
   cursor: pointer;
-  transition: 0.2s;
+  transition: transform 0.2s ease;
 
+  overflow: hidden;        /* ✅ กันล้น */
+  transform-origin: center; /* ✅ ขยายจากกลาง */
 }
-
 /* รูปปุ่ม */
 .imgBtnsmall img {
   width: 100%;
@@ -281,7 +282,7 @@ body {
 }
 
 .iconGroup span {
-  font-size: 18px;
+  font-size: 16px;
   font-weight: bold;
   color: black;
 
@@ -375,7 +376,7 @@ body {
   
   display: flex;
   flex-direction: column;
-  gap: 5px;  /*ช่องว่างอัการ*/
+  gap: 5px;  /*ช่องว่างอักษร*/
 }
 
 .imgBtng {

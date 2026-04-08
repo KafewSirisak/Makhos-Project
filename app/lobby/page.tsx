@@ -1,92 +1,140 @@
 "use client"
 
-import { useRouter } from "next/navigation";
-import Image from "next/image";
+import { useRouter } from "next/navigation"
+import Image from "next/image"
+import { FC } from "react"
 
-export default function Lobby() {
+const Lobby: FC = () => {
   const router = useRouter()
 
-  const handlePlay = () => {
-    router.push("/gameai") // หรือ "token"
+  const handlePlay = (): void => {
+    router.push("/gameai")
   }
 
+  const goTo = (path: string): void => {
+    router.push(path)
+  }
 
-return(
-  <div className="gamePage">
+  return (
+    <div className="gamePage">
 
-    {/* โปรไฟล์ */}
-   <div className="profile">
-        <img src="/profile.avif" className="avatar" width={200} height={200} alt="avatar" />
+      {/* โปรไฟล์ */}
+      <div className="profile">
+        <Image
+          src="/profile.avif"
+          className="avatar"
+          width={200}
+          height={200}
+          alt="avatar"
+        />
         <div className="info">
-            <div className="name">Haowplee</div>
-            <div className="id">12345678</div>
-         </div>
-    </div>
+          <div className="name">Haowplee</div>
+          <div className="id">12345678</div>
+        </div>
+      </div>
 
-    {/* ปุ่มออก */}
-   <div className="logoutBtn" onClick={() => router.push("/login")}>
+      {/* ปุ่มออก */}
+      <div
+        className="logoutBtn"
+        onClick={(): void => goTo("/login")}
+      >
         <Image src="/logout.png" width={100} height={100} alt="logout-btn" />
         <div className="iconCenter">
-            <Image src="/logoutic.png" className="logoutic" width={40} height={40} alt="logout-icon" />
+          <Image
+            src="/logoutic.png"
+            className="logoutic"
+            width={40}
+            height={40}
+            alt="logout-icon"
+          />
         </div>
-    </div>
+      </div>
 
-    {/* กระดาน */}
-    <div className="board">
-        <img src="/board.jpg"  alt="board" />
-    </div>
+      {/* กระดาน */}
+      <div className="board">
+        <Image
+          src="/board.jpg"
+          alt="board"
+          width={800}
+          height={600}
+        />
+      </div>
 
-    {/* เมนู */}
-    <div className="menuRight">
-    
-      {/* เล่นออนไลน์ */}
-      <div className="imgBtn" onClick={() => router.push("/online")}>
+      {/* เมนู */}
+      <div className="menuRight">
+
+        <div
+          className="imgBtn"
+          onClick={(): void => goTo("/online")}
+        >
           <Image
             src="/btn.jpg"
             fill
-            alt="เล่นออนไลน์" 
-            style={{ objectFit: "cover" }}/>
+            alt="เล่นออนไลน์"
+            style={{ objectFit: "cover" }}
+          />
           <span>เล่นออนไลน์</span>
-      </div>
+        </div>
 
-      {/* ปุ่มเล่นกับบอท*/}
-      <div className="imgBtn" onClick={handlePlay}>
-        <Image 
-          src="/btn.jpg"
-          fill
-          alt="เล่น vs AI"
-          style={{ objectFit: "cover" }}/>
-        <span>เล่น vs AI</span>
-      </div>
+        <div
+          className="imgBtn"
+          onClick={handlePlay}
+        >
+          <Image
+            src="/btn.jpg"
+            fill
+            alt="เล่น vs AI"
+            style={{ objectFit: "cover" }}
+          />
+          <span>เล่น vs AI</span>
+        </div>
 
-    </div>
+      </div>
 
       {/* เมนูล่าง */}
       <div className="bottomMenu">
 
-    
         <div className="imgBtnsmall">
-          <img src="/smallbtn.png"   alt="setting" />
+          <Image
+            src="/smallbtn.png"
+            width={120}
+            height={60}
+            alt="setting"
+          />
           <div className="iconGroup">
-            <img src="/setting.png"    alt="setting" />
+            <Image
+              src="/setting.png"
+              width={30}
+              height={30}
+              alt="setting"
+            />
             <span>ตั้งค่า</span>
           </div>
         </div>
 
-      {/* ปุ่มเเจ้งระบบ */}
-      <div className="imgBtnsmall">
-        <img src="/smallbtn.png"   alt="notify" />
-
-        <div className="iconGroup">
-          <img src="/bell.png"    alt="bell" />
-          <span>แจ้งระบบ</span>
+        {/* ปุ่มแจ้งระบบ */}
+        <div className="imgBtnsmall">
+          <Image
+            src="/smallbtn.png"
+            width={120}
+            height={60}
+            alt="notify"
+          />
+          <div className="iconGroup">
+            <Image
+              src="/bell.png"
+              width={30}
+              height={30}
+              alt="bell"
+            />
+            <span>แจ้งระบบ</span>
+          </div>
         </div>
+
       </div>
-    
+
     </div>
-
-  </div>
-
-)
-
+  )
 }
+
+export default Lobby
