@@ -18,7 +18,6 @@ const WhoFirstPage: FC = () => {
     setSelected(value)
     console.log("เลือก:", value)
 
-    // ✅ path ถูกต้อง
     router.push(`/level/easy?player=${value}`)
   }
 
@@ -26,7 +25,7 @@ const WhoFirstPage: FC = () => {
     <div className="containerf">
       <div className="panel">
 
-        <div className="titleText">เลือกเล่น ({level})</div>
+        <div className="titleText">ลำดับการเล่น</div>
 
         {/* ปุ่มแดง */}
         <button
