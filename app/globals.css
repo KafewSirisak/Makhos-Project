@@ -268,7 +268,7 @@ body {
    border: 1px solid rgba(255, 255, 255, 0.12);
   box-shadow: 
     0 4px 20px rgba(0, 0, 0, 0.4),
-    inset 0 1px 0 rgba(255, 255, 255, 0.1); /* 👈 highlight ด้านใน */
+    inset 0 1px 0 rgba(255, 255, 255, 0.1); /*highlight ด้านใน */
   color: white;
 }
 
@@ -329,9 +329,10 @@ body {
 }
 
 .score {
-  color: #facc15; /* เหลือง */
+  color: #facc15; 
   font-weight: bold;
 }
+
 /* เมนูขวา */
 .menuRight {
   position: absolute;
@@ -384,8 +385,8 @@ body {
   cursor: pointer;
   transition: transform 0.2s ease;
 
-  overflow: hidden;        /* ✅ กันล้น */
-  transform-origin: center; /* ✅ ขยายจากกลาง */
+  overflow: hidden;        /* กันล้น */
+  transform-origin: center; /* ขยายจากกลาง */
 }
 /* รูปปุ่ม */
 .imgBtnsmall img {
