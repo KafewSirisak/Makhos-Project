@@ -3,6 +3,7 @@ package main
 import (
     "github.com/gofiber/fiber/v3"
     "github.com/gofiber/fiber/v3/middleware/static"
+	"github.com/KafewSirisak/Makhos-Project/database"
 )
 
 func main() {
@@ -14,5 +15,9 @@ func main() {
 
 	app.Use("/app", static.New("./app"))
 
-	app.Listen(":3000")
+
+	database.ConnectDB()
+	database.DB.AutoMigrate(&database.User{})
+
+	app.Listen(":8000")
 }
