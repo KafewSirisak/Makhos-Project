@@ -23,9 +23,29 @@ const WhoFirstPage: FC = () => {
 
   return (
     <div className="containerf">
+
+      {/* ปุ่มย้อน */}
+      <div
+        className="retrunBtn"
+        onClick={() => router.push("/gameai")}
+      >
+        <Image src="/btnre.png" width={150} height={150} alt="return-btn" />
+        <div className="iconre">
+          <Image
+            src="/retrun.png"
+            className="logoutic"
+            width={40}
+            height={40}
+            alt="return-icon"
+          />
+        </div>
+      </div>
+      
+
       <div className="panel">
 
         <div className="titleText">ลำดับการเล่น</div>
+
 
         {/* ปุ่มแดง */}
         <button

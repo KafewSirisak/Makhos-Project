@@ -108,6 +108,61 @@ body {
   transform: scale(0.95);
 }
 
+/*---------Mobile--------*/
+@media (max-width: 400px) {
+  /* พื้นหลัง */
+  .container {
+    width: 100%;
+    background-image: url("/bg.jpg");
+    background-size: cover;
+    background-position: center;
+
+    display: flex;
+    align-items: center;   /* กลางแนวนอน */
+    justify-content: center; /* กลางแนวตั้ง */
+  }
+
+  .overlay {
+    display: flex;
+    flex-direction: column;
+    text-align: center;
+    padding: 20px;
+    width: 100%;
+    max-width: 400px;
+
+    display: flex;
+    align-items: center;   /* กลางแนวนอน */
+    justify-content: center; /* กลางแนวตั้ง */
+  }
+
+  /* ปุ่มภาพ */
+  .imgBtn {
+    position: relative;
+    display: flex ;
+    transition: 0.2s;
+    background-repeat: no-repeat;
+    justify-content: center;
+    align-items: center;
+    
+  }
+
+  .imgBtn img {
+    width: 80%;
+    height: auto;
+  }
+
+  .logo {
+    width: 80%;
+  }
+
+  .imgBtn span {
+    font-size: 18px;
+  }
+
+  .buttons {
+    gap: 12px;
+  }
+}
 
 /*-----------------lobby----------------*/
 .gamePage {
@@ -202,7 +257,7 @@ body {
   position: absolute;
   top: 30px;
   right: 150px;
-  width: 400px;
+  width: 600px;
   height: 250px;
   padding: 50px;
 
@@ -213,7 +268,7 @@ body {
    border: 1px solid rgba(255, 255, 255, 0.12);
   box-shadow: 
     0 4px 20px rgba(0, 0, 0, 0.4),
-    inset 0 1px 0 rgba(255, 255, 255, 0.1); /* 👈 highlight ด้านใน */
+    inset 0 1px 0 rgba(255, 255, 255, 0.1); /*highlight ด้านใน */
   color: white;
 }
 
@@ -274,9 +329,10 @@ body {
 }
 
 .score {
-  color: #facc15; /* เหลือง */
+  color: #facc15; 
   font-weight: bold;
 }
+
 /* เมนูขวา */
 .menuRight {
   position: absolute;
@@ -329,8 +385,8 @@ body {
   cursor: pointer;
   transition: transform 0.2s ease;
 
-  overflow: hidden;        /* ✅ กันล้น */
-  transform-origin: center; /* ✅ ขยายจากกลาง */
+  overflow: hidden;        /* กันล้น */
+  transform-origin: center; /* ขยายจากกลาง */
 }
 /* รูปปุ่ม */
 .imgBtnsmall img {
@@ -380,6 +436,152 @@ body {
 
   text-shadow: 2px 2px 6px rgba(0,0,0,0.7);
 }
+
+/* Mobile 
+@media (max-width: 768px) {
+
+  .gamePage {
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    height: auto;
+    padding: 20px;
+  }
+
+  
+  .profile {
+    position: relative;
+    top: 2px;
+    right: 50px;
+    margin-bottom: 15px;
+    width: 40%;
+    padding: 3px 12px;   
+    gap: 2px;            
+    border-radius: 40px;
+    justify-content: flex-start;
+  }
+
+  .avatar {
+    width: 2px;
+    height: 2px;
+  }
+
+  .name {
+    font-size: 10px;
+  }
+
+  .id {
+    font-size: 5px;
+  }
+
+  
+  .logoutBtn {
+    top: 20px;
+    right: 20px;
+    width: 50px;
+    transform: none;
+  }
+
+ 
+  .rankingBox {
+    position: relative;
+    top: 0;
+    right: 0;
+    width: 100%;
+    height: auto;
+    padding: 20px;
+    margin-bottom: 20px;
+  }
+
+  .rankingHeader {
+    position: relative;
+    top: 0;
+    left: 0;
+    transform: none;
+    justify-content: center;
+  }
+
+  .board {
+    position: relative;
+    left: 0;
+    top: 0;
+    transform: none;
+    margin: 20px 0;
+    width: 80%;
+    display: flex;
+    justify-content: center;
+  }
+
+  .board img {
+    width: 90%;
+    max-width: 350px;
+  }
+
+  
+  .rankingBox {
+    position: relative;
+    top: 0;
+    right: 0;
+    width: 100%;
+    height: auto;
+    padding: 20px;
+    margin-bottom: 20px;
+  }
+
+  .rankingHeader {
+    position: relative;
+    top: 0;
+    left: 0;
+    transform: none;
+    justify-content: center;
+  }
+
+  
+  .menuRight {
+    position: relative;
+    right: 0;
+    top: 0;
+    transform: none;
+
+    width: 100%;
+    align-items: center;
+    margin-bottom: 20px;
+  }
+
+  .imgBtn {
+    width: 90%;
+    max-width: 300px;
+    height: auto;
+  }
+
+  .imgBtn span {
+    font-size: 24px;
+  }
+
+ 
+  .bottomMenu {
+    position: relative;
+    left: 0;
+    transform: none;
+    justify-content: center;
+    width: 100%;
+    margin-top: 20px;
+  }
+
+  .imgBtnsmall {
+    width: 45%;
+    height: auto;
+  }
+
+  .iconGroup span {
+    font-size: 14px;
+  }
+
+  .iconGroup img {
+    width: 20px;
+    height: 20px;
+  }
+}*/
 
 /*-----------------game ai----------------*/
 .gamePage {

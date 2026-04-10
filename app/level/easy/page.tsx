@@ -70,7 +70,7 @@ const Home: FC = () => {
     const { red, black } = countPieces(board);
 
     if (red === 0 || black === 0) {
-      const result = red > black ? "win" : "lose"; // 🔴 คือผู้เล่น
+      const result = red > black ? "win" : "lose"; //ผลของแดง
       setTimeout(() => {
         router.push(`/level/easy/result?result=${result}`);
       }, 800);
