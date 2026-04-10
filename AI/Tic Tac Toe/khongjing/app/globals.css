@@ -1,0 +1,174 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  /* padding: 0; */
+}
+
+
+/* ─── Game Layout ─────────────────────────────────────────── */
+
+.game-wrapper {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 28px;
+  background: #0f0f0f;
+  font-family: "Georgia", serif;
+  padding: 2rem;
+}
+
+.game-title {
+  font-size: 2.8rem;
+  font-weight: 400;
+  letter-spacing: 0.15em;
+  color: #e8e0d0;
+  text-transform: uppercase;
+}
+
+
+/* ─── Status ──────────────────────────────────────────────── */
+
+.status {
+  font-size: 1.1rem;
+  letter-spacing: 0.08em;
+  color: #888;
+  height: 1.5em;
+  transition: color 0.2s;
+}
+
+.status-win {
+  color: #c8b97a;
+}
+
+.status-draw {
+  color: #7ab0c8;
+}
+
+.status-lose {
+  color: #e07b5a;
+}
+
+
+/* ─── Board ───────────────────────────────────────────────── */
+
+.board {
+  display: grid;
+  grid-template-columns: repeat(3, 110px);
+  grid-template-rows: repeat(3, 110px);
+  gap: 10px;
+}
+
+.cell {
+  width: 110px;
+  height: 110px;
+  border-radius: 12px;
+  border: 1px solid #222;
+  background: #171717;
+  font-size: 2.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, transform 0.1s;
+  color: transparent;
+}
+
+.cell-empty:hover {
+  background: #1e1e1e;
+  border-color: #333;
+}
+
+.cell-x {
+  color: #e07b5a;
+  cursor: default;
+}
+
+.cell-o {
+  color: #5a9be0;
+  cursor: default;
+}
+
+.cell-win {
+  background: #1f1c14;
+  border-color: #c8b97a;
+  box-shadow: 0 0 0 1px #c8b97a;
+}
+
+.cell:active {
+  transform: scale(0.96);
+}
+
+
+/* ─── Action Buttons ──────────────────────────────────────── */
+
+.actions {
+  display: flex;
+  gap: 12px;
+}
+
+.btn {
+  padding: 12px 28px;
+  border-radius: 8px;
+  font-size: 0.9rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+  font-family: "Georgia", serif;
+}
+
+.btn-primary {
+  background: #c8b97a;
+  border: 1px solid #c8b97a;
+  color: #0f0f0f;
+  font-weight: 600;
+}
+
+.btn-primary:hover {
+  background: #d4c98a;
+}
+ 
+.btn-ghost {
+  background: transparent;
+  border: 1px solid #2a2a2a;
+  color: #555;
+}
+ 
+.btn-ghost:hover {
+  border-color: #444;
+  color: #888;
+}
+
+
+/* ─── Mode Badge ──────────────────────────────────────────── */
+
+.mode-badge {
+  font-size: 0.75rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  padding: 4px 14px;
+  border-radius: 999px;
+  border: 1px solid;
+}
+
+.mode-ai {
+  color: #5a9be0;
+  border-color: #1a3a5c;
+  background: #0d1f30;
+}
+
+.mode-pvp {
+  color: #c8b97a;
+  border-color: #4a3f1a;
+  background: #2a220d;
+}
+
+.mode-checking {
+  color: #666;
+  border-color: #2a2a2a;
+  background: transparent;
+}
