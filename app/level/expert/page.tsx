@@ -35,7 +35,9 @@ const Home: FC = () => {
 
   const [time, setTime] = useState<number>(0);
   const [boardState, setBoardState] = useState<Board>(createBoard());
-  const [selected, setSelected] = useState<{ row: number; col: number } | null>(null);
+  const [selected, setSelected] = useState<{ row: number; col: number } | null>(
+    null,
+  );
   const [turn, setTurn] = useState<"red" | "black">("red");
 
   /* ---------- timer ---------- */
@@ -100,7 +102,11 @@ const Home: FC = () => {
       const dc = to.col - from.col;
 
       // เดิน
-      if (Math.abs(dr) === 1 && Math.abs(dc) === 1 && !newBoard[to.row][to.col]) {
+      if (
+        Math.abs(dr) === 1 &&
+        Math.abs(dc) === 1 &&
+        !newBoard[to.row][to.col]
+      ) {
         newBoard[to.row][to.col] = movingPiece;
         newBoard[from.row][from.col] = null;
 
@@ -173,7 +179,7 @@ const Home: FC = () => {
                   )}
                 </div>
               );
-            })
+            }),
           )}
         </div>
 
@@ -192,9 +198,17 @@ const Home: FC = () => {
 };
 
 /* ---------- Timer ---------- */
-const Timer: FC<{ minutes: number; seconds: number }> = ({ minutes, seconds }) => (
+const Timer: FC<{ minutes: number; seconds: number }> = ({
+  minutes,
+  seconds,
+}) => (
   <div style={styles.timer}>
-    <Image src="/timer.png" alt="timer-bg" fill style={{ objectFit: "cover" }} />
+    <Image
+      src="/timer.png"
+      alt="timer-bg"
+      fill
+      style={{ objectFit: "cover" }}
+    />
     <span style={styles.timerText}>
       {`${minutes.toString().padStart(2, "0")}:${seconds
         .toString()
@@ -317,4 +331,4 @@ const styles: Record<string, React.CSSProperties> = {
   id: {
     fontSize: "14px",
   },
-};                           
+};
