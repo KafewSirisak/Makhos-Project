@@ -4,7 +4,7 @@ import { FC, useEffect, useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 
-// ✅ EXPERT — depth=4, random_rate=0% mistakes
+// ✅ EXPERT — depth=4, no random mistakes, uses RL learned weights
 const LEVEL = "expert";
 
 type Piece = "red" | "black" | null;
@@ -81,11 +81,29 @@ const Home: FC = () => {
     return { red, black };
   };
 
+  // ✅ EXPERT ONLY — tell AI the result so it can update its weights
+  const notifyAIResult = async (aiWon: boolean) => {
+    try {
+      await fetch("http://localhost:3001/ai/learn", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ result: aiWon ? "win" : "lose" }),
+      });
+      console.log(
+        `[Expert RL] AI learned from game — AI ${aiWon ? "won ✅" : "lost ❌"}`,
+      );
+    } catch (e) {
+      console.warn("[Expert RL] Could not send learn signal:", e);
+    }
+  };
+
   const checkGameEnd = (board: Board): boolean => {
     const { red, black } = countPieces(board);
     if (red === 0 || black === 0) {
-      const result = red > black ? "win" : "lose";
+      const humanWon = red > black;
+      const result = humanWon ? "win" : "lose";
       setGameOver(true);
+      notifyAIResult(!humanWon); // ✅ AI learns here
       setTimeout(
         () => router.push(`/level/${LEVEL}/result?result=${result}`),
         800,
@@ -104,7 +122,6 @@ const Home: FC = () => {
     try {
       const playerMove = `${from.row}${from.col}${to.row}${to.col}`;
       const query = boardToQuery(boardAfterHuman);
-      // ✅ Level is passed in the URL
       const url = `http://localhost:3001/ai/turn/${LEVEL}/${playerMove}?${query}`;
       const res = await fetch(url, { method: "GET" });
       if (!res.ok) throw new Error(`AI error: ${res.status}`);
