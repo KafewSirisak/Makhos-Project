@@ -48,8 +48,12 @@ func main() {
 			"message": "Register Successful",
 		})
 	})
+	
 
 	app.Post("/login", database.Login)
+	app.Post("/auth/social-sync", func(c fiber.Ctx) error {
+    return c.JSON(fiber.Map{"status": "success"})
+})
 
 	app.Listen(":8000")
 }
