@@ -4,134 +4,170 @@ import { FC, useEffect, useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 
+// ✅ NORMAL — depth=2, random_rate=30% mistakes
+const LEVEL = "normal";
+
 type Piece = "red" | "black" | null;
 type Board = Piece[][];
-
 const SIZE = 8;
 
-/* ---------- สร้างกระดาน ---------- */
 const createBoard = (): Board => {
   const board: Board = [];
-
   for (let row = 0; row < SIZE; row++) {
     const currentRow: Piece[] = [];
-
     for (let col = 0; col < SIZE; col++) {
       const isDark = (row + col) % 2 === 1;
-
       if (isDark && row < 2) currentRow.push("black");
       else if (isDark && row > 5) currentRow.push("red");
       else currentRow.push(null);
     }
-
     board.push(currentRow);
   }
-
   return board;
+};
+
+const boardToQuery = (board: Board): string =>
+  board
+    .flatMap((row, r) =>
+      row.map((cell, c) => {
+        const val = cell === "red" ? 1 : cell === "black" ? 2 : 0;
+        return `[${r}][${c}]=${val}`;
+      }),
+    )
+    .join("&");
+
+const numberBoardToBoard = (
+  nb: number[][] | undefined,
+  fallback: Board,
+): Board => {
+  if (!nb || !Array.isArray(nb)) {
+    console.error("[AI] Unexpected board format:", nb);
+    return fallback;
+  }
+  return nb.map((row) =>
+    row.map((cell) => (cell === 1 ? "red" : cell === 2 ? "black" : null)),
+  );
 };
 
 const Home: FC = () => {
   const router = useRouter();
-
   const [time, setTime] = useState<number>(0);
   const [boardState, setBoardState] = useState<Board>(createBoard());
-  const [selected, setSelected] = useState<{ row: number; col: number } | null>(null);
+  const [selected, setSelected] = useState<{ row: number; col: number } | null>(
+    null,
+  );
   const [turn, setTurn] = useState<"red" | "black">("red");
+  const [aiThinking, setAiThinking] = useState(false);
+  const [gameOver, setGameOver] = useState(false);
 
-  /* ---------- timer ---------- */
   useEffect(() => {
-    const timer = setInterval(() => {
-      setTime((prev) => prev + 1);
-    }, 1000);
-
+    if (gameOver) return;
+    const timer = setInterval(() => setTime((p) => p + 1), 1000);
     return () => clearInterval(timer);
-  }, []);
+  }, [gameOver]);
 
   const minutes = Math.floor(time / 60);
   const seconds = time % 60;
 
-  /* ---------- นับหมาก ---------- */
   const countPieces = (board: Board) => {
-    let red = 0;
-    let black = 0;
-
-    board.forEach((row) => {
+    let red = 0,
+      black = 0;
+    board.forEach((row) =>
       row.forEach((cell) => {
         if (cell === "red") red++;
         if (cell === "black") black++;
-      });
-    });
-
+      }),
+    );
     return { red, black };
   };
 
-  /* ---------- เช็คจบเกม ---------- */
-  const checkGameEnd = (board: Board) => {
+  const checkGameEnd = (board: Board): boolean => {
     const { red, black } = countPieces(board);
-
     if (red === 0 || black === 0) {
-      const result = red > black ? "win" : "lose"; // 🔴 คือผู้เล่น
-      setTimeout(() => {
-        router.push(`/level/normal/result?result=${result}`);
-      }, 800);
+      const result = red > black ? "win" : "lose";
+      setGameOver(true);
+      setTimeout(
+        () => router.push(`/level/${LEVEL}/result?result=${result}`),
+        800,
+      );
+      return true;
+    }
+    return false;
+  };
+
+  const callAI = async (
+    boardAfterHuman: Board,
+    from: { row: number; col: number },
+    to: { row: number; col: number },
+  ) => {
+    setAiThinking(true);
+    try {
+      const playerMove = `${from.row}${from.col}${to.row}${to.col}`;
+      const query = boardToQuery(boardAfterHuman);
+      // ✅ Level is passed in the URL
+      const url = `http://localhost:3001/ai/turn/${LEVEL}/${playerMove}?${query}`;
+      const res = await fetch(url, { method: "GET" });
+      if (!res.ok) throw new Error(`AI error: ${res.status}`);
+      const data = await res.json();
+      console.log("[AI] Response:", data);
+      const newBoard = numberBoardToBoard(data.board, boardAfterHuman);
+      setBoardState(newBoard);
+      if (!checkGameEnd(newBoard)) setTurn("red");
+    } catch (err) {
+      console.error("[AI] Fetch failed:", err);
+      setTurn("red");
+    } finally {
+      setAiThinking(false);
     }
   };
 
-  /* ---------- click ---------- */
   const handleClick = (row: number, col: number) => {
+    if (aiThinking || turn !== "red" || gameOver) return;
     const piece = boardState[row][col];
-
-    // เลือกหมาก
-    if (piece && piece === turn) {
+    if (piece === "red") {
       setSelected({ row, col });
       return;
     }
+    if (!selected) return;
 
-    if (selected) {
-      const newBoard = boardState.map((r) => [...r]);
+    const newBoard = boardState.map((r) => [...r]);
+    const from = selected;
+    const to = { row, col };
+    const movingPiece = newBoard[from.row][from.col];
+    if (!movingPiece) return;
 
-      const from = selected;
-      const to = { row, col };
+    const dr = to.row - from.row;
+    const dc = to.col - from.col;
 
-      const movingPiece = newBoard[from.row][from.col];
-      if (!movingPiece) return;
+    if (Math.abs(dr) === 1 && Math.abs(dc) === 1 && !newBoard[to.row][to.col]) {
+      newBoard[to.row][to.col] = movingPiece;
+      newBoard[from.row][from.col] = null;
+      setBoardState(newBoard);
+      setSelected(null);
+      if (!checkGameEnd(newBoard)) {
+        setTurn("black");
+        callAI(newBoard, from, to);
+      }
+      return;
+    }
 
-      const dr = to.row - from.row;
-      const dc = to.col - from.col;
-
-      // เดิน
-      if (Math.abs(dr) === 1 && Math.abs(dc) === 1 && !newBoard[to.row][to.col]) {
+    if (Math.abs(dr) === 2 && Math.abs(dc) === 2) {
+      const midRow = (from.row + to.row) / 2;
+      const midCol = (from.col + to.col) / 2;
+      const middlePiece = newBoard[midRow][midCol];
+      if (
+        middlePiece &&
+        middlePiece !== movingPiece &&
+        !newBoard[to.row][to.col]
+      ) {
         newBoard[to.row][to.col] = movingPiece;
         newBoard[from.row][from.col] = null;
-
+        newBoard[midRow][midCol] = null;
         setBoardState(newBoard);
         setSelected(null);
-        setTurn(turn === "red" ? "black" : "red");
-
-        checkGameEnd(newBoard);
-        return;
-      }
-
-      // กิน
-      if (Math.abs(dr) === 2 && Math.abs(dc) === 2) {
-        const midRow = (from.row + to.row) / 2;
-        const midCol = (from.col + to.col) / 2;
-        const middlePiece = newBoard[midRow][midCol];
-
-        if (
-          middlePiece &&
-          middlePiece !== movingPiece &&
-          !newBoard[to.row][to.col]
-        ) {
-          newBoard[to.row][to.col] = movingPiece;
-          newBoard[from.row][from.col] = null;
-          newBoard[midRow][midCol] = null;
-
-          setBoardState(newBoard);
-          setSelected(null);
-          setTurn(turn === "red" ? "black" : "red");
-
-          checkGameEnd(newBoard);
+        if (!checkGameEnd(newBoard)) {
+          setTurn("black");
+          callAI(newBoard, from, to);
         }
       }
     }
@@ -143,13 +179,13 @@ const Home: FC = () => {
     <div style={styles.page}>
       <div style={styles.container}>
         <Timer minutes={minutes} seconds={seconds} />
-
-        {/* กระดาน */}
+        {aiThinking && (
+          <div style={styles.thinkingBadge}>🤖 AI is thinking...</div>
+        )}
         <div style={styles.board}>
           {boardState.map((rowArr, row) =>
             rowArr.map((piece, col) => {
               const isDark = (row + col) % 2 === 1;
-
               return (
                 <div
                   key={`${row}-${col}`}
@@ -161,6 +197,10 @@ const Home: FC = () => {
                       selected?.row === row && selected?.col === col
                         ? "3px solid yellow"
                         : "none",
+                    cursor:
+                      turn === "red" && !aiThinking && !gameOver
+                        ? "pointer"
+                        : "not-allowed",
                   }}
                 >
                   {piece && (
@@ -173,37 +213,51 @@ const Home: FC = () => {
                   )}
                 </div>
               );
-            })
+            }),
           )}
         </div>
-
-        {/* จำนวนหมาก */}
         <div style={{ color: "white", fontWeight: "bold" }}>
           🔴 Red: {red} | ⚫ Black: {black}
         </div>
-
+        <div
+          style={{
+            color: turn === "red" ? "#ff6b6b" : "#aaa",
+            fontWeight: "bold",
+          }}
+        >
+          {gameOver
+            ? "Game Over"
+            : aiThinking
+              ? "⚫ AI is thinking..."
+              : turn === "red"
+                ? "🔴 Your turn"
+                : "⚫ AI's turn"}
+        </div>
         <Timer minutes={minutes} seconds={seconds} />
       </div>
-
       <Profile position="left" name="user1" id="12345678" />
       <Profile position="right" name="user2" id="12345678" />
     </div>
   );
 };
 
-/* ---------- Timer ---------- */
-const Timer: FC<{ minutes: number; seconds: number }> = ({ minutes, seconds }) => (
+const Timer: FC<{ minutes: number; seconds: number }> = ({
+  minutes,
+  seconds,
+}) => (
   <div style={styles.timer}>
-    <Image src="/timer.png" alt="timer-bg" fill style={{ objectFit: "cover" }} />
+    <Image
+      src="/timer.png"
+      alt="timer-bg"
+      fill
+      style={{ objectFit: "cover" }}
+    />
     <span style={styles.timerText}>
-      {`${minutes.toString().padStart(2, "0")}:${seconds
-        .toString()
-        .padStart(2, "0")}`}
+      {`${minutes.toString().padStart(2, "0")}:${seconds.toString().padStart(2, "0")}`}
     </span>
   </div>
 );
 
-/* ---------- Profile ---------- */
 const Profile: FC<{ name: string; id: string; position: "left" | "right" }> = ({
   name,
   id,
@@ -219,7 +273,6 @@ const Profile: FC<{ name: string; id: string; position: "left" | "right" }> = ({
           style={{ objectFit: "cover", borderRadius: "50%" }}
         />
       </div>
-
       <div style={styles.info}>
         <div style={styles.name}>{name}</div>
         <div style={styles.id}>ID: {id}</div>
@@ -230,7 +283,6 @@ const Profile: FC<{ name: string; id: string; position: "left" | "right" }> = ({
 
 export default Home;
 
-/* ---------- Styles ---------- */
 const styles: Record<string, React.CSSProperties> = {
   page: {
     height: "100vh",
@@ -261,12 +313,12 @@ const styles: Record<string, React.CSSProperties> = {
     display: "flex",
     justifyContent: "center",
     alignItems: "center",
-    cursor: "pointer",
   },
   piece: {
     width: "40px",
     height: "40px",
     borderRadius: "50%",
+    transition: "opacity 0.3s",
   },
   timer: {
     position: "relative",
@@ -282,16 +334,15 @@ const styles: Record<string, React.CSSProperties> = {
     color: "white",
     fontWeight: "bold",
   },
-  profileLeft: {
-    position: "absolute",
-    top: "20px",
-    left: "20px",
+  thinkingBadge: {
+    background: "rgba(0,0,0,0.7)",
+    color: "#fff",
+    padding: "6px 18px",
+    borderRadius: "20px",
+    fontSize: "14px",
   },
-  profileRight: {
-    position: "absolute",
-    bottom: "20px",
-    right: "20px",
-  },
+  profileLeft: { position: "absolute", top: "20px", left: "20px" },
+  profileRight: { position: "absolute", bottom: "20px", right: "20px" },
   profileBox: {
     display: "flex",
     alignItems: "center",
@@ -307,14 +358,7 @@ const styles: Record<string, React.CSSProperties> = {
     borderRadius: "50%",
     overflow: "hidden",
   },
-  info: {
-    display: "flex",
-    flexDirection: "column",
-  },
-  name: {
-    fontWeight: "bold",
-  },
-  id: {
-    fontSize: "14px",
-  },
-};                           
+  info: { display: "flex", flexDirection: "column" },
+  name: { fontWeight: "bold" },
+  id: { fontSize: "14px" },
+};
