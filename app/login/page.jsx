@@ -1,45 +1,42 @@
 "use client";
-
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 
 export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const router = useRouter();
 
-  const handleLogin = async (e) => {
+  const handleNormalLogin = async (e) => {
     e.preventDefault();
-
     try {
-      // ส่งข้อมูลไปยัง API Login ที่ Port 8000
       const res = await fetch("http://localhost:8000/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, password }),
       });
-
       const data = await res.json();
 
       if (res.ok) {
-        // เมื่อ Login สำเร็จ เก็บ Token ลง LocalStorage
-        localStorage.setItem("token", data.token); 
-        alert("เข้าสู่ระบบสำเร็จ!");
-        router.push("/lobby"); // ไปหน้าห้องพักรอเล่นเกม
+        localStorage.setItem("token", data.token);
+        window.location.href = "/lobby";
       } else {
-        // แจ้งเตือนข้อผิดพลาดจาก Backend เช่น "User not found"
-        alert("ข้อผิดพลาด: " + (data.error || "Login failed"));
+        alert(data.error || "Login Failed");
       }
     } catch (err) {
-      alert("ไม่สามารถติดต่อ Server ได้ (ตรวจสอบว่ารัน Go อยู่หรือไม่)");
+      alert("ไม่สามารถติดต่อ Server (Go) ได้");
     }
   };
+
+  const loginWithProvider = (provider) => {
+  window.location.href = `/auth/login?connection=${provider}`;
+};
 
   return (
     <div className="checker-bg">
       <div className="login-card">
         <h2>Login</h2>
-        <form onSubmit={handleLogin}>
+
+        {/* --- Login ปกติ --- */}
+        <form onSubmit={handleNormalLogin}>
           <input
             className="input"
             type="email"
@@ -56,8 +53,45 @@ export default function LoginPage() {
             onChange={(e) => setPassword(e.target.value)}
             required
           />
-          <button className="button" type="submit">Login</button>
+          <button className="button" type="submit">
+            Login
+          </button>
         </form>
+
+        <div style={{ margin: "20px 0", textAlign: "center", color: "#666" }}>
+          หรือ
+        </div>
+
+        {/* --- Social Login --- */}
+        <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+          <button
+            className="button"
+            onClick={() => loginWithProvider("google-oauth2")}
+          >
+            Login with Google
+          </button>
+
+          <button
+            className="button"
+            onClick={() => loginWithProvider("facebook")}
+          >
+            Login with Facebook
+          </button>
+
+          <button
+            className="button"
+            onClick={() => loginWithProvider("github")}
+          >
+            Login with GitHub
+          </button>
+
+          <button
+            className="button"
+            onClick={() => loginWithProvider("windowslive")}
+          >
+            Login with Outlook
+          </button>
+        </div>
       </div>
     </div>
   );
