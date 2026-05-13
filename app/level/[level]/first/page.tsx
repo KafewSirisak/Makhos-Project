@@ -18,7 +18,8 @@ const WhoFirstPage: FC = () => {
     setSelected(value)
     console.log("เลือก:", value)
 
-    router.push(`/level/easy?player=${value}`)
+    // router.push(`/level/easy?player=${value}`)
+    router.push(`/level/${level}?player=${value}`)
   }
 
   return (
