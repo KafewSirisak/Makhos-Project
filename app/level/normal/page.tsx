@@ -106,8 +106,17 @@ const Home: FC = () => {
 
         setBoardState(newBoard);
         setSelected(null);
-        setTurn(turn === "red" ? "black" : "red");
+        const next_turn = turn === "red" ? "black" : "red";
+        console.log(next_turn);
+        setTurn(next_turn);
 
+        if (next_turn === "black") {
+          setTimeout(() => {
+            // AI เดินแบบสุ่ม
+            
+          }, 1000);
+        }
+        
         checkGameEnd(newBoard);
         return;
       }
