@@ -1,0 +1,103 @@
+"use client";
+
+import { FC, useState, ChangeEvent, FormEvent } from "react";
+import styles from "./page.module.css";
+
+const LoginPage: FC = () => {
+  const [email, setEmail] = useState<string>("");
+  const [password, setPassword] = useState<string>("");
+
+  const handleNormalLogin = async (e: FormEvent<HTMLFormElement>): Promise<void> => {
+    e.preventDefault();
+    try {
+      const res = await fetch("http://localhost:8000/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        localStorage.setItem("token", data.token);
+        window.location.href = "/lobby";
+      } else {
+        alert(data.error || "Login Failed");
+      }
+    } catch {
+      alert("ไม่สามารถติดต่อ Server ได้");
+    }
+  };
+
+  const loginWithProvider = (connection: string): void => {
+    window.location.href = `/auth/login?connection=${connection}&returnTo=/lobby`;
+  };
+
+  return (
+    <div className={styles.container}>
+      <div className={styles.card}>
+
+        <h2 className={styles.title}>เข้าสู่ระบบ</h2>
+
+        {/* ฟอร์ม email/password */}
+        <form onSubmit={handleNormalLogin} className={styles.form}>
+          <input
+            className={styles.input}
+            type="email"
+            placeholder="บัญชีผู้ใช้"
+            value={email}
+            onChange={(e: ChangeEvent<HTMLInputElement>) => setEmail(e.target.value)}
+            required
+          />
+          <input
+            className={styles.input}
+            type="password"
+            placeholder="รหัสผ่าน"
+            value={password}
+            onChange={(e: ChangeEvent<HTMLInputElement>) => setPassword(e.target.value)}
+            required
+          />
+
+          {/* ลืมรหัสผ่าน */}
+          <div className={styles.forgotWrapper}>
+            <a href="/forgot-password" className={styles.forgotLink}>
+              ลืมรหัสผ่าน?
+            </a>
+          </div>
+
+          <button className={styles.btnPrimary} type="submit">
+            เข้าสู่ระบบ
+          </button>
+        </form>
+
+        <div className={styles.divider}>หรือเข้าสู่ระบบด้วย</div>
+
+        {/* Social login */}
+        <div className={styles.socialButtons}>
+
+          <button className={styles.btnGoogle} onClick={() => loginWithProvider("google-oauth2")}>
+            <img src="https://www.svgrepo.com/show/475656/google-color.svg" alt="Google" width={20} height={20} />
+            Google
+          </button>
+
+          <button className={styles.btnFacebook} onClick={() => loginWithProvider("facebook")}>
+            <img src="https://www.svgrepo.com/show/452197/facebook.svg" alt="Facebook" width={40} height={40} />
+            Facebook
+          </button>
+
+          <button className={styles.btnLine} onClick={() => loginWithProvider("line")}>
+            LINE
+          </button>
+
+          <button className={styles.btnOutlook} onClick={() => loginWithProvider("windowslive")}>
+            Outlook
+          </button>
+
+        </div>
+
+        <a href="/" className={styles.backLink}>← ย้อนกลับ</a>
+
+      </div>
+    </div>
+  );
+};
+
+export default LoginPage;
