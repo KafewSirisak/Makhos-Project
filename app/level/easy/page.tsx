@@ -3,152 +3,186 @@
 import { FC, useEffect, useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
+import {
+  Board,
+  Move,
+  Piece,
+  createBoard,
+  getAllMoves,
+  applyMove,
+  countPieces,
+  boardToQuery,
+  numberBoardToBoard,
+  isRed,
+  isBlack,
+  isKing,
+} from "@/app/lib/makhos";
 
-type Piece = "red" | "black" | null;
-type Board = Piece[][];
-
-const SIZE = 8;
-
-/* ---------- สร้างกระดาน ---------- */
-const createBoard = (): Board => {
-  const board: Board = [];
-
-  for (let row = 0; row < SIZE; row++) {
-    const currentRow: Piece[] = [];
-
-    for (let col = 0; col < SIZE; col++) {
-      const isDark = (row + col) % 2 === 1;
-
-      if (isDark && row < 2) currentRow.push("black");
-      else if (isDark && row > 5) currentRow.push("red");
-      else currentRow.push(null);
-    }
-
-    board.push(currentRow);
-  }
-
-  return board;
-};
+// ─── Change only this line per level ──────────────────────────────────────────
+const LEVEL = "easy";
+// easy | normal | hard | expert
+// ──────────────────────────────────────────────────────────────────────────────
 
 const Home: FC = () => {
   const router = useRouter();
 
-  const [time, setTime] = useState<number>(0);
-  const [boardState, setBoardState] = useState<Board>(createBoard());
-  const [selected, setSelected] = useState<{ row: number; col: number } | null>(null);
-  const [turn, setTurn] = useState<"red" | "black">("red");
+  const [time, setTime] = useState(0);
+  const [board, setBoard] = useState<Board>(createBoard());
+  const [selected, setSelected] = useState<[number, number] | null>(null);
+  const [validMoves, setValidMoves] = useState<Move[]>([]);
+  const [turn, setTurn] = useState<"red" | "black">("red"); // red first
+  const [aiThinking, setAiThinking] = useState(false);
+  const [gameOver, setGameOver] = useState(false);
+  // For expert only — used to call /ai/learn after game ends
+  const isExpert = LEVEL === "expert";
 
-  /* ---------- timer ---------- */
+  /* ── Timer ─────────────────────────────────────────────────────────────── */
   useEffect(() => {
-    const timer = setInterval(() => {
-      setTime((prev) => prev + 1);
-    }, 1000);
-
-    return () => clearInterval(timer);
-  }, []);
+    if (gameOver) return;
+    const t = setInterval(() => setTime((p) => p + 1), 1000);
+    return () => clearInterval(t);
+  }, [gameOver]);
 
   const minutes = Math.floor(time / 60);
   const seconds = time % 60;
 
-  /* ---------- นับหมาก ---------- */
-  const countPieces = (board: Board) => {
-    let red = 0;
-    let black = 0;
-
-    board.forEach((row) => {
-      row.forEach((cell) => {
-        if (cell === "red") red++;
-        if (cell === "black") black++;
+  /* ── Notify AI of result (expert only) ─────────────────────────────────── */
+  const notifyAIResult = async (aiWon: boolean) => {
+    if (!isExpert) return;
+    try {
+      await fetch("http://localhost:3001/ai/learn", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ result: aiWon ? "win" : "lose" }),
       });
-    });
-
-    return { red, black };
-  };
-
-  /* ---------- เช็คจบเกม ---------- */
-  const checkGameEnd = (board: Board) => {
-    const { red, black } = countPieces(board);
-
-    if (red === 0 || black === 0) {
-      const result = red > black ? "win" : "lose"; //ผลของแดง
-      setTimeout(() => {
-        router.push(`/level/easy/result?result=${result}`);
-      }, 800);
+    } catch (e) {
+      console.warn("[Expert RL] Could not send learn signal:", e);
     }
   };
 
-  /* ---------- click ---------- */
-  const handleClick = (row: number, col: number) => {
-    const piece = boardState[row][col];
+  /* ── Check game end ─────────────────────────────────────────────────────── */
+  const checkGameEnd = (b: Board): boolean => {
+    const { red, black } = countPieces(b);
+    // Also check if current player has no moves
+    const redMoves = getAllMoves(b, "red").length;
+    const blackMoves = getAllMoves(b, "black").length;
 
-    // เลือกหมาก
-    if (piece && piece === turn) {
-      setSelected({ row, col });
+    const redLost = red === 0 || redMoves === 0;
+    const blackLost = black === 0 || blackMoves === 0;
+
+    if (redLost || blackLost) {
+      const humanWon = blackLost;
+      const result = humanWon ? "win" : "lose";
+      setGameOver(true);
+      notifyAIResult(!humanWon);
+      setTimeout(
+        () => router.push(`/level/${LEVEL}/result?result=${result}`),
+        800,
+      );
+      return true;
+    }
+    return false;
+  };
+
+  /* ── Call AI ────────────────────────────────────────────────────────────── */
+  const callAI = async (
+    boardAfterHuman: Board,
+    from: [number, number],
+    to: [number, number],
+  ) => {
+    setAiThinking(true);
+    try {
+      const playerMove = `${from[0]}${from[1]}${to[0]}${to[1]}`;
+      const query = boardToQuery(boardAfterHuman);
+      const url = `http://localhost:3001/ai/turn/${LEVEL}/${playerMove}?${query}`;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`AI ${res.status}`);
+      const data = await res.json();
+      console.log("[AI]", data);
+      const newBoard = numberBoardToBoard(data.board, boardAfterHuman);
+      setBoard(newBoard);
+      if (!checkGameEnd(newBoard)) setTurn("red");
+    } catch (err) {
+      console.error("[AI] failed:", err);
+      setTurn("red");
+    } finally {
+      setAiThinking(false);
+    }
+  };
+
+  /* ── Handle click ───────────────────────────────────────────────────────── */
+  const handleClick = (row: number, col: number) => {
+    if (aiThinking || turn !== "red" || gameOver) return;
+
+    const piece = board[row][col];
+
+    /* Clicked own piece → select it and compute its legal moves */
+    if (piece && isRed(piece)) {
+      const allMoves = getAllMoves(board, "red");
+      const pieceMoves = allMoves.filter(
+        (m) => m.path[0][0] === row && m.path[0][1] === col,
+      );
+      setSelected([row, col]);
+      setValidMoves(pieceMoves);
       return;
     }
 
+    /* Clicked a destination → check if it matches a valid move */
     if (selected) {
-      const newBoard = boardState.map((r) => [...r]);
+      const move = validMoves.find((m) => {
+        const [tr, tc] = m.path[m.path.length - 1];
+        return tr === row && tc === col;
+      });
 
-      const from = selected;
-      const to = { row, col };
-
-      const movingPiece = newBoard[from.row][from.col];
-      if (!movingPiece) return;
-
-      const dr = to.row - from.row;
-      const dc = to.col - from.col;
-
-      // เดิน
-      if (Math.abs(dr) === 1 && Math.abs(dc) === 1 && !newBoard[to.row][to.col]) {
-        newBoard[to.row][to.col] = movingPiece;
-        newBoard[from.row][from.col] = null;
-
-        setBoardState(newBoard);
+      if (move) {
+        const newBoard = applyMove(board, move);
+        setBoard(newBoard);
         setSelected(null);
-        setTurn(turn === "red" ? "black" : "red");
+        setValidMoves([]);
 
-        checkGameEnd(newBoard);
+        if (!checkGameEnd(newBoard)) {
+          setTurn("black");
+          const [fr, fc] = move.path[0];
+          const [tr, tc] = move.path[move.path.length - 1];
+          callAI(newBoard, [fr, fc], [tr, tc]);
+        }
         return;
       }
 
-      // กิน
-      if (Math.abs(dr) === 2 && Math.abs(dc) === 2) {
-        const midRow = (from.row + to.row) / 2;
-        const midCol = (from.col + to.col) / 2;
-        const middlePiece = newBoard[midRow][midCol];
-
-        if (
-          middlePiece &&
-          middlePiece !== movingPiece &&
-          !newBoard[to.row][to.col]
-        ) {
-          newBoard[to.row][to.col] = movingPiece;
-          newBoard[from.row][from.col] = null;
-          newBoard[midRow][midCol] = null;
-
-          setBoardState(newBoard);
-          setSelected(null);
-          setTurn(turn === "red" ? "black" : "red");
-
-          checkGameEnd(newBoard);
-        }
-      }
+      /* Clicked somewhere else → deselect */
+      setSelected(null);
+      setValidMoves([]);
     }
   };
 
-  const { red, black } = countPieces(boardState);
+  /* ── Highlight helpers ──────────────────────────────────────────────────── */
+  const isSelected = (r: number, c: number) =>
+    selected?.[0] === r && selected?.[1] === c;
+  const isValidDest = (r: number, c: number) =>
+    validMoves.some(
+      (m) =>
+        m.path[m.path.length - 1][0] === r &&
+        m.path[m.path.length - 1][1] === c,
+    );
+
+  const { red, black } = countPieces(board);
 
   return (
     <div style={styles.page}>
       <div style={styles.container}>
         <Timer minutes={minutes} seconds={seconds} />
 
-        {/* กระดาน */}
+        {aiThinking && (
+          <div style={styles.thinkingBadge}>🤖 AI is thinking...</div>
+        )}
+
+        {/* Board */}
         <div style={styles.board}>
-          {boardState.map((rowArr, row) =>
+          {board.map((rowArr, row) =>
             rowArr.map((piece, col) => {
               const isDark = (row + col) % 2 === 1;
+              const selCell = isSelected(row, col);
+              const destCell = isValidDest(row, col);
 
               return (
                 <div
@@ -157,29 +191,45 @@ const Home: FC = () => {
                   style={{
                     ...styles.cell,
                     background: isDark ? "#8B5A2B" : "#DEB887",
-                    outline:
-                      selected?.row === row && selected?.col === col
-                        ? "3px solid yellow"
+                    outline: selCell
+                      ? "3px solid yellow"
+                      : destCell
+                        ? "3px solid lime"
                         : "none",
+                    cursor:
+                      turn === "red" && !aiThinking && !gameOver
+                        ? "pointer"
+                        : "default",
                   }}
                 >
-                  {piece && (
-                    <div
-                      style={{
-                        ...styles.piece,
-                        background: piece === "red" ? "#e53935" : "#222",
-                      }}
-                    />
-                  )}
+                  {/* Valid destination dot */}
+                  {destCell && !piece && <div style={styles.destDot} />}
+
+                  {/* Piece */}
+                  {piece && <PieceView piece={piece} />}
                 </div>
               );
-            })
+            }),
           )}
         </div>
 
-        {/* จำนวนหมาก */}
         <div style={{ color: "white", fontWeight: "bold" }}>
           🔴 Red: {red} | ⚫ Black: {black}
+        </div>
+
+        <div
+          style={{
+            color: turn === "red" ? "#ff6b6b" : "#aaa",
+            fontWeight: "bold",
+          }}
+        >
+          {gameOver
+            ? "Game Over"
+            : aiThinking
+              ? "⚫ AI is thinking..."
+              : turn === "red"
+                ? "🔴 Your turn"
+                : "⚫ AI's turn"}
         </div>
 
         <Timer minutes={minutes} seconds={seconds} />
@@ -191,19 +241,75 @@ const Home: FC = () => {
   );
 };
 
-/* ---------- Timer ---------- */
-const Timer: FC<{ minutes: number; seconds: number }> = ({ minutes, seconds }) => (
+/* ─────────────────────────────────────────────────────────────────────────────
+   PIECE RENDERER
+   Normal piece = single circle
+   Makhos (king) = two stacked circles
+───────────────────────────────────────────────────────────────────────────── */
+const PieceView: FC<{ piece: Piece }> = ({ piece }) => {
+  const color = isRed(piece) ? "#e53935" : "#222";
+  const border = isRed(piece) ? "2px solid #b71c1c" : "2px solid #555";
+
+  if (isKing(piece)) {
+    return (
+      <div style={{ position: "relative", width: 44, height: 44 }}>
+        {/* Bottom disc */}
+        <div
+          style={{
+            ...styles.piece,
+            background: color,
+            border,
+            position: "absolute",
+            top: 6,
+            left: 2,
+          }}
+        />
+        {/* Top disc (offset) */}
+        <div
+          style={{
+            ...styles.piece,
+            background: color,
+            border,
+            position: "absolute",
+            top: 0,
+            left: 2,
+            boxShadow: "0 2px 6px rgba(0,0,0,0.5)",
+          }}
+        />
+        {/* Crown indicator */}
+        <div
+          style={{
+            position: "absolute",
+            top: 2,
+            left: 10,
+            fontSize: 14,
+            zIndex: 2,
+          }}
+        >
+          ♛
+        </div>
+      </div>
+    );
+  }
+
+  return <div style={{ ...styles.piece, background: color, border }} />;
+};
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   SUB-COMPONENTS
+───────────────────────────────────────────────────────────────────────────── */
+const Timer: FC<{ minutes: number; seconds: number }> = ({
+  minutes,
+  seconds,
+}) => (
   <div style={styles.timer}>
-    <Image src="/timer.png" alt="timer-bg" fill style={{ objectFit: "cover" }} />
+    <Image src="/timer.png" alt="timer" fill style={{ objectFit: "cover" }} />
     <span style={styles.timerText}>
-      {`${minutes.toString().padStart(2, "0")}:${seconds
-        .toString()
-        .padStart(2, "0")}`}
+      {`${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`}
     </span>
   </div>
 );
 
-/* ---------- Profile ---------- */
 const Profile: FC<{ name: string; id: string; position: "left" | "right" }> = ({
   name,
   id,
@@ -219,7 +325,6 @@ const Profile: FC<{ name: string; id: string; position: "left" | "right" }> = ({
           style={{ objectFit: "cover", borderRadius: "50%" }}
         />
       </div>
-
       <div style={styles.info}>
         <div style={styles.name}>{name}</div>
         <div style={styles.id}>ID: {id}</div>
@@ -230,7 +335,9 @@ const Profile: FC<{ name: string; id: string; position: "left" | "right" }> = ({
 
 export default Home;
 
-/* ---------- Styles ---------- */
+/* ─────────────────────────────────────────────────────────────────────────────
+   STYLES
+───────────────────────────────────────────────────────────────────────────── */
 const styles: Record<string, React.CSSProperties> = {
   page: {
     height: "100vh",
@@ -261,12 +368,15 @@ const styles: Record<string, React.CSSProperties> = {
     display: "flex",
     justifyContent: "center",
     alignItems: "center",
-    cursor: "pointer",
+    position: "relative",
   },
-  piece: {
-    width: "40px",
-    height: "40px",
+  piece: { width: "40px", height: "40px", borderRadius: "50%" },
+  destDot: {
+    width: "16px",
+    height: "16px",
     borderRadius: "50%",
+    background: "rgba(0,255,0,0.5)",
+    position: "absolute",
   },
   timer: {
     position: "relative",
@@ -282,16 +392,15 @@ const styles: Record<string, React.CSSProperties> = {
     color: "white",
     fontWeight: "bold",
   },
-  profileLeft: {
-    position: "absolute",
-    top: "20px",
-    left: "20px",
+  thinkingBadge: {
+    background: "rgba(0,0,0,0.7)",
+    color: "#fff",
+    padding: "6px 18px",
+    borderRadius: "20px",
+    fontSize: "14px",
   },
-  profileRight: {
-    position: "absolute",
-    bottom: "20px",
-    right: "20px",
-  },
+  profileLeft: { position: "absolute", top: "20px", left: "20px" },
+  profileRight: { position: "absolute", bottom: "20px", right: "20px" },
   profileBox: {
     display: "flex",
     alignItems: "center",
@@ -307,14 +416,7 @@ const styles: Record<string, React.CSSProperties> = {
     borderRadius: "50%",
     overflow: "hidden",
   },
-  info: {
-    display: "flex",
-    flexDirection: "column",
-  },
-  name: {
-    fontWeight: "bold",
-  },
-  id: {
-    fontSize: "14px",
-  },
-};                           
+  info: { display: "flex", flexDirection: "column" },
+  name: { fontWeight: "bold" },
+  id: { fontSize: "14px" },
+};
