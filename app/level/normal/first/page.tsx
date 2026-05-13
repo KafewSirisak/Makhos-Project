@@ -19,7 +19,6 @@ const WhoFirstPage: FC = () => {
     console.log("เลือก:", value)
 
     // ✅ path ถูกต้อง
-    // router.push(`/level/easy?player=${value}`)
     router.push(`/level/${level}?player=${value}`)
   }
 

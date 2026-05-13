@@ -138,14 +138,25 @@ const Home: FC = () => {
         const newBoard = applyMove(board, move);
         setBoard(newBoard);
         setSelected(null);
+
+        const next_turn = turn === "red" ? "black" : "red";
+        console.log(next_turn);
+        setTurn(next_turn);
+
+        // if (next_turn === "black") {
+        //   setTimeout(() => {
+        //     // AI เดินแบบสุ่ม
+            
+        //   }, 1000);
+        // }
         setValidMoves([]);
 
         if (!checkGameEnd(newBoard)) {
-          setTurn("black");
           const [fr, fc] = move.path[0];
           const [tr, tc] = move.path[move.path.length - 1];
           callAI(newBoard, [fr, fc], [tr, tc]);
         }
+
         return;
       }
 
