@@ -4,7 +4,7 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/gofiber/fiber/v3/middleware/cors"
 	"github.com/gofiber/fiber/v3/middleware/static"
-	"github.com/KafewSirisak/Makhos-Project/Server/database" // ตรวจสอบชื่อ module ให้ตรงกับ go.mod
+	"github.com/KafewSirisak/Makhos-Project/Server/database"
 	"golang.org/x/crypto/bcrypt"
 )
 
@@ -33,7 +33,7 @@ func main() {
 		hashedPassword, err := bcrypt.GenerateFromPassword([]byte(user.Password), bcrypt.DefaultCost)
 		if err != nil {
 			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-				"error": "เกิดข้อผิดพลาดในการเข้ารหัสรหัสผ่าน",
+				"error": "An error occurred encrypting the password",
 			})
 		}
 		user.Password = string(hashedPassword)
@@ -51,6 +51,7 @@ func main() {
 	
 
 	app.Post("/login", database.Login)
+
 	app.Post("/auth/social-sync", func(c fiber.Ctx) error {
     return c.JSON(fiber.Map{"status": "success"})
 })

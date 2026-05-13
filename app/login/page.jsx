@@ -14,81 +14,50 @@ export default function LoginPage() {
         body: JSON.stringify({ email, password }),
       });
       const data = await res.json();
-
       if (res.ok) {
         localStorage.setItem("token", data.token);
         window.location.href = "/lobby";
       } else {
         alert(data.error || "Login Failed");
       }
-    } catch (err) {
+    } catch {
       alert("ไม่สามารถติดต่อ Server (Go) ได้");
     }
   };
 
-  const loginWithProvider = (provider) => {
-  window.location.href = `/auth/login?connection=${provider}`;
-};
+  // @auth0/nextjs-auth0: use /api/auth/login with connection + returnTo
+  // v4: URL เปลี่ยนจาก /api/auth/login → /auth/login
+  const loginWithProvider = (connection) => {
+    const params = new URLSearchParams({ connection });
+    window.location.href = `/auth/login?connection=${connection}&returnTo=/lobby`;
+  };
 
   return (
     <div className="checker-bg">
       <div className="login-card">
         <h2>Login</h2>
 
-        {/* --- Login ปกติ --- */}
         <form onSubmit={handleNormalLogin}>
-          <input
-            className="input"
-            type="email"
-            placeholder="Email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
-          />
-          <input
-            className="input"
-            type="password"
-            placeholder="Password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            required
-          />
-          <button className="button" type="submit">
-            Login
-          </button>
+          <input className="input" type="email" placeholder="Email"
+            value={email} onChange={(e) => setEmail(e.target.value)} required />
+          <input className="input" type="password" placeholder="Password"
+            value={password} onChange={(e) => setPassword(e.target.value)} required />
+          <button className="button" type="submit">Login</button>
         </form>
 
-        <div style={{ margin: "20px 0", textAlign: "center", color: "#666" }}>
-          หรือ
-        </div>
+        <div style={{ margin: "20px 0", textAlign: "center", color: "#666" }}>หรือ</div>
 
-        {/* --- Social Login --- */}
         <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-          <button
-            className="button"
-            onClick={() => loginWithProvider("google-oauth2")}
-          >
+          <button className="button" onClick={() => loginWithProvider("google-oauth2")}>
             Login with Google
           </button>
-
-          <button
-            className="button"
-            onClick={() => loginWithProvider("facebook")}
-          >
+          <button className="button" onClick={() => loginWithProvider("facebook")}>
             Login with Facebook
           </button>
-
-          <button
-            className="button"
-            onClick={() => loginWithProvider("github")}
-          >
+          <button className="button" onClick={() => loginWithProvider("github")}>
             Login with GitHub
           </button>
-
-          <button
-            className="button"
-            onClick={() => loginWithProvider("windowslive")}
-          >
+          <button className="button" onClick={() => loginWithProvider("windowslive")}>
             Login with Outlook
           </button>
         </div>

@@ -2,7 +2,6 @@
 import { useState } from "react";
 
 export default function Register() {
-  // 1. สร้าง State เพื่อเก็บค่าจาก Input
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -11,7 +10,6 @@ export default function Register() {
     e.preventDefault();
 
     try {
-      // 2. ส่งข้อมูลไปที่ Backend Port 8000
       const res = await fetch("http://localhost:8000/register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -31,29 +29,55 @@ export default function Register() {
   }
 
   return (
-    <div className="checker-bg">
-      <div className="login-card">
-        <h2>Create Account</h2>
-        <form onSubmit={handleRegister}>
+    <div className="min-h-screen flex items-center justify-center bg-[url('/pglobby.jpg')] bg-cover bg-center">
+      
+      {/* Card */}
+      <div className="bg-[#2b1a10]/90 backdrop-blur-md p-10 rounded-2xl shadow-2xl w-[350px] text-center border border-[#5a3b1f]">
+        
+        {/* Title */}
+        <h1 className="text-3xl font-bold text-orange-400 mb-6 drop-shadow">
+          สมัครสมาชิก
+        </h1>
+
+        {/* Form */}
+        <form onSubmit={handleRegister} className="flex flex-col gap-4">
+          
           <input
-            className="input"
+            className="p-3 rounded-lg bg-[#3b2415] text-white placeholder-gray-300 outline-none focus:ring-2 focus:ring-orange-400"
             placeholder="Username"
-            onChange={(e) => setName(e.target.value)} // เก็บค่า Name
+            onChange={(e) => setName(e.target.value)}
           />
+
           <input
-            className="input"
+            className="p-3 rounded-lg bg-[#3b2415] text-white placeholder-gray-300 outline-none focus:ring-2 focus:ring-orange-400"
             placeholder="Email"
             type="email"
-            onChange={(e) => setEmail(e.target.value)} // เก็บค่า Email
+            onChange={(e) => setEmail(e.target.value)}
           />
+
           <input
-            className="input"
+            className="p-3 rounded-lg bg-[#3b2415] text-white placeholder-gray-300 outline-none focus:ring-2 focus:ring-orange-400"
             type="password"
             placeholder="Password"
-            onChange={(e) => setPassword(e.target.value)} // เก็บค่า Password
+            onChange={(e) => setPassword(e.target.value)}
           />
-          <button className="button" type="submit">Register</button>
+
+          {/* Button */}
+          <button
+            type="submit"
+            className="mt-4 py-3 rounded-xl bg-orange-500 hover:bg-orange-600 text-black font-bold text-lg shadow-lg transition-all active:scale-95"
+          >
+            สมัครสมาชิก
+          </button>
         </form>
+
+        {/* Footer */}
+        <p className="text-gray-300 text-sm mt-6">
+          มีบัญชีอยู่แล้ว?{" "}
+          <span className="text-orange-400 cursor-pointer hover:underline">
+            เข้าสู่ระบบ
+          </span>
+        </p>
       </div>
     </div>
   );
