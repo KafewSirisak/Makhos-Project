@@ -1,62 +1,59 @@
 "use client";
 
 import { FC } from "react";
-import { useRouter } from "next/navigation";
 import Image from "next/image";
+import styles from "./page.module.css";
 
+// ===== มี account และ login แล้ว =====
+const UserComponent: FC = () => {
+  return (
+    <div className={styles.buttons}>
+      <a href="/logingame" className={styles.imgBtn}>
+        <Image src="/btn.jpg" alt="เล่นเลย" width={260} height={90} />
+        <span>เล่นเลย</span>
+      </a>
+    </div>
+  );
+};
+
+// ===== ยังไม่ได้ login (guest) =====
+const AnonymousComponent: FC = () => {
+  return (
+    <div className={styles.buttons}>
+      <a href="/lobby" className={styles.imgBtn}>
+        <Image src="/btn.jpg" alt="เล่นเลย" width={260} height={90} />
+        <span>เล่นเลย</span>
+      </a>
+      <a href="/login/logingame" className={styles.imgBtn}>
+        <Image src="/btn.jpg" alt="เข้าสู่ระบบ" width={260} height={90} />
+        <span>เข้าสู่ระบบ</span>
+      </a>
+    </div>
+  );
+};
+
+// ===== หน้าหลัก =====
 const HomePage: FC = () => {
-  const router = useRouter(); //เปลี่ยนหน้า
-
-  const handleNavigate = (path: string): void => {
-    router.push(path);
-  };
+  const isLoggedIn: boolean = false; // TODO: เชื่อม cookie/session ทีหลัง
 
   return (
-    <div className="container">
-      <div className="overlay">
+    <div className={styles.container}>
+      <div className={styles.overlay}>
 
-        {/* โลโก้ */}
         <Image
           src="/logo.jpg"
           alt="Makhos Logo"
-          width={400}
-          height={340}
-          className="logo"
+          width={500}
+          height={460}
+          className={styles.logo}
+          priority
         />
 
-        {/* ปุ่ม */}
-        <div className="buttons">
+        {isLoggedIn ? <UserComponent /> : <AnonymousComponent />}
 
-          <div
-            className="imgBtn"
-            onClick={(): void => handleNavigate("/lobby")} //คลิกไปหน้า lobby
-          >
-            <Image
-              src="/btn.jpg"
-              alt="เล่นเลย"
-              width={260}
-              height={90}
-            />
-            <span>เล่นเลย</span>
-          </div>
-
-          <div
-            className="imgBtn"
-            onClick={(): void => handleNavigate("/login")}
-          >
-            <Image
-              src="/btn.jpg"
-              alt="เข้าสู่ระบบ"
-              width={260}
-              height={90}
-            />
-            <span>เข้าสู่ระบบ</span>
-          </div>
-
-        </div>
       </div>
     </div>
   );
 };
 
-export default HomePage;
+export default HomePage; 

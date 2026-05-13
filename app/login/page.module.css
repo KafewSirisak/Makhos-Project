@@ -1,0 +1,72 @@
+.container {
+  width: 100vw;
+  height: 100vh;
+  background-image: url("/bg.jpg");
+  background-size: cover;
+  background-position: center center;
+  min-width: 100vw; /*บังคับเต็มจอ*/
+  background-repeat: no-repeat;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.overlay {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+/* โลโก้ */
+.logo {
+  margin-bottom: 10%;
+  filter: drop-shadow(2px 4px 6px black);
+}
+
+/* กลุ่มปุ่ม */
+.buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  align-items: center;
+  margin-top: -40px;
+}
+
+/* ปุ่มภาพ */
+.imgBtn {
+  position: relative;
+  width: 260px;
+  cursor: pointer;
+  transition: 0.2s;
+  background: transparent; /* ไม่มีพ์้นหลัง*/
+  background-repeat: no-repeat;
+}
+
+/* Next/Image */
+.imgBtn img {
+  width: 100%;
+  height: auto;
+  display: block;
+  filter: brightness(1.1) contrast(1.2); /*เพิ่มความสว่างและคม*/
+}
+
+/* ข้อความบนปุ่ม */
+.imgBtn span {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 26px;
+  font-weight: bold;
+  color: black;
+}
+
+/* เอฟเฟกต์ */
+.imgBtn:hover {
+  transform: scale(1.05);
+}
+
+.imgBtn:active {
+  transform: scale(0.95);
+}
