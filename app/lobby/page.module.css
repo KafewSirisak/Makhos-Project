@@ -6,7 +6,7 @@
   background-position: center;
   display: grid;
   grid-template-rows: auto 1fr auto;  /* top / center / bottom */
-  padding: 20px 0px;
+  padding: 5px 0px;
   gap: 0;
   font-family: "Sarabun", "Noto Sans Thai", sans-serif;
   overflow: hidden;
@@ -98,7 +98,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 0;
-  overflow: hidden;          /* กันล้น */
+  overflow: hidden;          
   padding: 0;               
   margin: 0;  
 }
@@ -108,7 +108,7 @@
 .rankingBox {
   position: relative;
   width: 880px;
-  height: 620px;             /* ลดลงจาก 680px */
+  height: 580px;             /* ลดลงจาก 680px */
   background-image: url("/rank.png");
   background-size: 100% 100%;
   background-repeat: no-repeat;
@@ -116,12 +116,12 @@
   border: none;
   box-shadow: none;
   flex-shrink: 0;
-  margin-top: 120px;             /* เอา margin-top ออก */
+  margin-top: 50px;             
 }
 
 .rankingHeader {
   position: absolute;
-  top: 30%;
+  top: 28%;
   left: 55%;
   transform: translateX(-50%);
   width: 60%;
@@ -137,18 +137,19 @@
 
 .rankingList {
   position: absolute;
-  top: 45%;
-  left: 55%;
+  top: 40%;
+  left: 50%;
   transform: translateX(-50%);
-  width: 60%;
+  width: 40%;
   display: flex;
   flex-direction: column;
   gap: 20px;
+  padding-right: 40px; 
 }
 
 .rankingItem {
   display: flex;
-  justify-content: flex-start;  /* เปลี่ยนจาก space-between */
+  justify-content: space-between;  
   align-items: center;
   width: 100%;
   gap: 20px;                    /* ระยะห่างระหว่าง rank / ชื่อ / สกอ */
@@ -165,6 +166,8 @@
   display: flex;
   align-items: center;
   gap: 20px;
+  flex: 1;
+  min-width: 0;  
 }
 
 .rank {
@@ -185,7 +188,8 @@
 .playerName {
   font-size: 24px;
   font-weight: 600;
-  color: #1a0a00;
+  color: #1a0a00;            
+  min-width: 100px;
 }
 
 .score {
@@ -193,8 +197,9 @@
   font-weight: 900;
   color: #7a3d0e;
   text-shadow: 0 1px 3px rgba(0,0,0,0.2);
-  min-width: 80px;              /* กำหนดความกว้างให้ตรงกัน */
+  flex-shrink: 0;              
   text-align: right;            /* ชิดขวาตรงกัน */
+  min-width: 40px;
 }
 
 /* เมนูขวา */
