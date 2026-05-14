@@ -1,0 +1,166 @@
+.container {
+  width: 100vw;
+  height: 100vh;
+  background-image: url("/pglobby.jpg");
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  font-family: "Sarabun", "Noto Sans Thai", sans-serif;
+}
+
+/* ===== Header ===== */
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 24px;
+  
+}
+
+.backBtn {
+  width: 72px;
+  height: 72px;
+  cursor: pointer;
+  transition: transform 0.2s;
+  position: relative; /* เปลี่ยนจาก absolute */
+}
+
+.backBtn:hover { transform: scale(1.05); }
+
+.backIcon {
+  position: absolute;
+  top: 45%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 2;
+}
+
+.backIcon span {
+  font-size: 18px;
+  font-weight: 800;
+  color: #1a0a00;
+}
+
+.headerCenter {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.logo {
+  filter: drop-shadow(0 2px 8px rgba(0,0,0,0.5));
+  object-fit: contain;
+}
+
+.divider {
+  width: 1px;
+  height: 40px;
+  background: rgba(255, 200, 80, 0.4);
+}
+
+.headerTitle {
+  font-size: 28px;
+  font-weight: 800;
+  color: #fff;
+  text-shadow: 0 2px 8px rgba(0,0,0,0.6);
+  letter-spacing: 0.05em;
+}
+
+.headerRight {
+  width: 160px;
+}
+
+/* ===== Form ===== */
+.formWrapper {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  padding: 32px;
+}
+
+.subtitle {
+  font-size: 18px;
+  font-weight: 600;
+  color: #fff;
+  text-shadow: 0 2px 6px rgba(0,0,0,0.7);
+  text-align: center;
+}
+
+.textarea {
+  width: 100%;
+  max-width: 500px;
+  padding: 16px;
+  border-radius: 12px;
+  border: 1.5px solid rgba(245, 166, 35, 0.3);
+  background: rgba(30, 15, 0, 0.6);
+  backdrop-filter: blur(8px);
+  color: #fff;
+  font-size: 15px;
+  font-family: inherit;
+  resize: none;
+  outline: none;
+  transition: border 0.2s;
+}
+
+.textarea::placeholder { color: rgba(255, 255, 255, 0.35); }
+.textarea:focus { border-color: #f5a623; }
+
+.uploadBtn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 20px;
+  background: rgba(30, 15, 0, 0.55);
+  border: 1.5px solid rgba(245, 166, 35, 0.3);
+  border-radius: 8px;
+  color: #f5a623;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.uploadBtn:hover { background: rgba(245, 166, 35, 0.15); }
+
+.fileName {
+  color: rgba(255,255,255,0.6);
+  font-size: 13px;
+}
+
+.submitBtn {
+  padding: 12px 48px;
+  border-radius: 8px;
+  border: none;
+  background: linear-gradient(135deg, #1a1a1a, #333);
+  color: #fff;
+  font-size: 16px;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  transition: transform 0.2s, opacity 0.2s;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.5);
+}
+
+.submitBtn:hover { opacity: 0.85; transform: translateY(-1px); }
+.submitBtn:active { transform: scale(0.97); }
+
+.thankYou {
+  font-size: 15px;
+  font-style: italic;
+  color: #f5a623;
+  text-align: center;
+  max-width: 500px;
+  text-shadow: 0 1px 4px rgba(0,0,0,0.5);
+  animation: fadeIn 0.4s ease;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
