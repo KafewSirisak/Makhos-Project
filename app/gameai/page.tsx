@@ -1,59 +1,85 @@
-"use client";
+"use client"
 
-import { FC } from "react";
-import Image from "next/image";
-import styles from "./page.module.css";
+import { useRouter } from "next/navigation"
+import Image from "next/image"
+import { FC } from "react"
 
-// ===== มี account และ login แล้ว =====
-const UserComponent: FC = () => {
-  return (
-    <div className={styles.buttons}>
-      <a href="/login/logingame" className={styles.imgBtn}>
-        <Image src="/btn.jpg" alt="เล่นเลย" width={260} height={90} />
-        <span>เล่นเลย</span>
-      </a>
-    </div>
-  );
-};
-
-// ===== ยังไม่ได้ login (guest) =====
-const AnonymousComponent: FC = () => {
-  return (
-    <div className={styles.buttons}>
-      <a href="/lobby" className={styles.imgBtn}>
-        <Image src="/btn.jpg" alt="เล่นเลย" width={260} height={90} />
-        <span>เล่นเลย</span>
-      </a>
-      <a href="/login/logingame" className={styles.imgBtn}>
-        <Image src="/btn.jpg" alt="เข้าสู่ระบบ" width={260} height={90} />
-        <span>เข้าสู่ระบบ</span>
-      </a>
-    </div>
-  );
-};
-
-// ===== หน้าหลัก =====
-const HomePage: FC = () => {
-  const isLoggedIn: boolean = false; // TODO: เชื่อม cookie/session ทีหลัง
+const Lobby: FC = () => {
+  const router = useRouter()
 
   return (
-    <div className={styles.container}>
-      <div className={styles.overlay}>
+    <div className="gamePage">
 
+      {/* โปรไฟล์ */}
+      <div className="profileg">
         <Image
-          src="/logo.jpg"
-          alt="Makhos Logo"
-          width={500}
-          height={460}
-          className={styles.logo}
-          priority
+          src="/profile.avif"
+          className="avatar"
+          width={200}
+          height={200}
+          alt="avatar"
         />
+        <div className="info">
+          <div className="name">Haowplee</div>
+          <div className="id">12345678</div>
+        </div>
+      </div>
 
-        {isLoggedIn ? <UserComponent /> : <AnonymousComponent />}
+      {/* ปุ่มย้อน */}
+      <div
+        className="retrunBtn"
+        onClick={() => router.push("/lobby")}
+      >
+        <Image src="/btnre.png" width={150} height={150} alt="return-btn" />
+        <div className="iconre">
+          <Image
+            src="/retrun.png"
+            className="logoutic"
+            width={40}
+            height={40}
+            alt="return-icon"
+          />
+        </div>
+      </div>
+
+      {/* กระดาน */}
+      <div className="boardg">
+        <Image
+          src="/board.jpg"
+          alt="board"
+          width={800}
+          height={600}
+        />
+      </div>
+
+      {/* เมนู */}
+      <div className="menuRightg">
+
+        {[
+          { label: "ง่าย", level: "easy" },
+          { label: "ธรรมดา", level: "normal" },
+          { label: "ยาก", level: "hard" },
+          { label: "เทพ", level: "expert" },
+        ].map((item) => (
+          <div
+            key={item.level}
+            className="imgBtng"
+            onClick={() => router.push(`/level/${item.level}/first`)} 
+          >
+            <Image
+              src="/btng.jpg"
+              fill
+              alt={item.label}
+              style={{ objectFit: "cover" }}
+            />
+            <span>{item.label}</span>
+          </div>
+        ))}
 
       </div>
-    </div>
-  );
-};
 
-export default HomePage;
+    </div>
+  )
+}
+
+export default Lobby

@@ -8,7 +8,7 @@ import styles from "./page.module.css";
 const UserComponent: FC = () => {
   return (
     <div className={styles.buttons}>
-      <a href="/logingame" className={styles.imgBtn}>
+      <a href="/lobby" className={styles.imgBtn}>
         <Image src="/btn.jpg" alt="เล่นเลย" width={260} height={90} />
         <span>เล่นเลย</span>
       </a>

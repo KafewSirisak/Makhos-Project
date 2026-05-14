@@ -18,7 +18,7 @@ const LoginPage: FC = () => {
       const data = await res.json();
       if (res.ok) {
         localStorage.setItem("token", data.token);
-        window.location.href = "/lobby";
+        window.location.href = "/lobby";  // ← login สำเร็จไป lobby
       } else {
         alert(data.error || "Login Failed");
       }
@@ -34,10 +34,7 @@ const LoginPage: FC = () => {
   return (
     <div className={styles.container}>
       <div className={styles.card}>
-
         <h2 className={styles.title}>เข้าสู่ระบบ</h2>
-
-        {/* ฟอร์ม email/password */}
         <form onSubmit={handleNormalLogin} className={styles.form}>
           <input
             className={styles.input}
@@ -55,14 +52,9 @@ const LoginPage: FC = () => {
             onChange={(e: ChangeEvent<HTMLInputElement>) => setPassword(e.target.value)}
             required
           />
-
-          {/* ลืมรหัสผ่าน */}
           <div className={styles.forgotWrapper}>
-            <a href="/forgot-password" className={styles.forgotLink}>
-              ลืมรหัสผ่าน?
-            </a>
+            <a href="/forgot-password" className={styles.forgotLink}>ลืมรหัสผ่าน?</a>
           </div>
-
           <button className={styles.btnPrimary} type="submit">
             เข้าสู่ระบบ
           </button>
@@ -70,31 +62,24 @@ const LoginPage: FC = () => {
 
         <div className={styles.divider}>หรือเข้าสู่ระบบด้วย</div>
 
-        {/* Social login */}
         <div className={styles.socialButtons}>
-
           <button className={styles.btnGoogle} onClick={() => loginWithProvider("google-oauth2")}>
             <img src="https://www.svgrepo.com/show/475656/google-color.svg" alt="Google" width={20} height={20} />
             Google
           </button>
-
           <button className={styles.btnFacebook} onClick={() => loginWithProvider("facebook")}>
-            <img src="https://www.svgrepo.com/show/452197/facebook.svg" alt="Facebook" width={40} height={40} />
+            <img src="https://www.svgrepo.com/show/452197/facebook.svg" alt="Facebook" width={20} height={20} />
             Facebook
           </button>
-
           <button className={styles.btnLine} onClick={() => loginWithProvider("line")}>
-            LINE
+            Line
           </button>
-
           <button className={styles.btnOutlook} onClick={() => loginWithProvider("windowslive")}>
             Outlook
           </button>
-
         </div>
 
-        <a href="/" className={styles.backLink}>← ย้อนกลับ</a>
-
+        <a href="/login" className={styles.backLink}>← ย้อนกลับ</a>
       </div>
     </div>
   );
