@@ -5,6 +5,70 @@ import { useRouter } from "next/navigation";
 import Image from "next/image";
 import styles from "./page.module.css";
 
+const SystemSettings: FC = () => {
+    const items = [
+        { key: "highlight", label: "ไฮไลต์ตัวเลือกหมาก" },
+        { key: "path", label: "ไฮไลต์ช่องเดิน" },
+        { key: "queen", label: "ไฮไลต์แม่หมากเสมอ" },
+    ];
+    const [states, setStates] = useState<Record<string, boolean>>({
+        highlight: true, path: true, queen: true,
+    });
+
+    return (
+        <>
+            {items.map((item) => (
+                <div key={item.key} className={styles.infoRowsy}>
+                    <span className={styles.settingLabel}>{item.label}</span>
+                    <div className={styles.toggleGroup}>
+                        <button
+                            className={`${styles.toggleBtn} ${states[item.key] ? styles.toggleOn : ""}`}
+                            onClick={() => setStates(s => ({ ...s, [item.key]: true }))}
+                        >ON</button>
+                        <div className={styles.toggleDivider} />
+                        <button
+                            className={`${styles.toggleBtn} ${!states[item.key] ? styles.toggleOn : ""}`}
+                            onClick={() => setStates(s => ({ ...s, [item.key]: false }))}
+                        >OFF</button>
+                    </div>
+                </div>
+            ))}
+        </>
+    );
+};
+
+const SoundSettings: FC = () => {
+  const [music, setMusic] = useState(100);
+  const [effect, setEffect] = useState(100);
+
+  return (
+    <>
+      {[
+        { labelso: "ระดับเสียงดนตรี", value: music, set: setMusic },
+        { labelso: "ระดับเสียงเอฟเฟกต์", value: effect, set: setEffect },
+      ].map((item) => (
+        <div key={item.labelso} className={styles.infoRowso}>
+          <span className={styles.settingLabel}>{item.labelso}</span>
+          <div className={styles.sliderWrapper}>
+            <input
+              type="range"
+              min={0}
+              max={100}
+              value={item.value}
+              onChange={(e) => item.set(Number(e.target.value))}
+              className={styles.slider}
+              style={{
+                background: `linear-gradient(to right, #f5a623 ${item.value}%, #555 ${item.value}%)`
+              }}
+            />
+            <span className={styles.sliderValue}>{item.value}%</span>
+          </div>
+        </div>
+      ))}
+    </>
+  );
+};
+
 const SettingPage: FC = () => {
     const router = useRouter();
     const [activeMenu, setActiveMenu] = useState("info");
@@ -18,7 +82,7 @@ const SettingPage: FC = () => {
     return (
         <div className={styles.container}>
 
-            {/* ปุ่มย้อนกลับ + หัวข้อ */}
+            {/* ปุ่มย้อนกลับ */}
             <div className={styles.topBar}>
                 <div className={styles.backBtn} onClick={() => router.back()}>
                     <Image src="/btnre.png" fill alt="back" style={{ objectFit: "cover" }} />
@@ -45,7 +109,7 @@ const SettingPage: FC = () => {
                 </div>
 
                 {/* ฝั่งขวา */}
-                <div className={styles.panel}>
+                <div className={styles.panelsy}>
 
                     {activeMenu === "info" && (
                         <>
@@ -63,32 +127,9 @@ const SettingPage: FC = () => {
                         </>
                     )}
 
-                    {activeMenu === "system" && (
-                        <>
-                            {[
-                                "ไฮไลต์ตัวเลือกหมาก",
-                                "ไฮไลต์ช่องเดิน",
-                                "ไฮไลต์แม่หมากเสมอ",
-                            ].map((item) => (
-                                <div key={item} className={styles.infoRowsy}>
-                                    <span className={styles.settingLabel}>{item}</span>
-                                    <div className={styles.toggleGroup}>
-                                        <button className={`${styles.toggleBtn} ${styles.toggleOn}`}>ON</button>
-                                        <div className={styles.toggleDivider} />
-                                        <button className={`${styles.toggleBtn} ${styles.toggleOff}`}>OFF</button>
-                                    </div>
-                                </div>
-                            ))}
-                        </>
-                    )}
+                    {activeMenu === "system" && <SystemSettings />}
 
-                    {activeMenu === "sound" && (
-                        <div className={styles.placeholder}>ตั้งค่าเสียง</div>
-                    )}
-
-                    {activeMenu === "manual" && (
-                        <div className={styles.placeholder}>คู่มือการเล่น</div>
-                    )}
+                    {activeMenu === "sound" && <SoundSettings />}
 
                 </div>
             </div>
