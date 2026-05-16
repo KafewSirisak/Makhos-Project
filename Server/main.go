@@ -1,6 +1,9 @@
 package main
 
 import (
+	"fmt"
+	"time"
+	"os"
 	"github.com/gofiber/fiber/v3"
 	"github.com/gofiber/fiber/v3/middleware/cors"
 	"github.com/gofiber/fiber/v3/middleware/static"
@@ -13,6 +16,7 @@ func main() {
 
 	app.Use(cors.New(cors.Config{
 		AllowOrigins: []string{"http://localhost:3000"},
+		AllowMethods: []string{"GET", "POST", "PUT", "DELETE", "OPTIONS"},
 		AllowHeaders: []string{"Origin, Content-Type, Accept, Authorization"},
 	}))
 
@@ -81,32 +85,49 @@ func main() {
 		// ── Feedback ──────────────────────────────────────────────────────────────
 
 	app.Post("/feedback", func(c fiber.Ctx) error {
-	    type FeedbackRequest struct {
-	        UserID  uint   `json:"userId"`
-	        Message string `json:"message"`
-	    }
-	
-	    var req FeedbackRequest
-	    if err := c.Bind().Body(&req); err != nil {
-	        return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-	            "error": "ข้อมูลไม่ถูกต้อง",
-	        })
-	    }
-	
-	    feedback := database.Feedback{
-	        UserID:  req.UserID,
-	        Message: req.Message,
-	    }
-	
-	    if err := database.DB.Create(&feedback).Error; err != nil {
-	        return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-	            "error": "ไม่สามารถบันทึก Feedback ได้",
-	        })
-	    }
-	
-	    return c.Status(fiber.StatusCreated).JSON(fiber.Map{
-	        "message": "ส่ง Feedback สำเร็จ ขอบคุณสำหรับคำแนะนำ",
-	    })
+		// 1. รับค่าที่เป็นข้อความธรรมดา
+		userIDStr := c.FormValue("userId")
+		message := c.FormValue("message")
+
+		if message == "" {
+			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "กรุณากรอกข้อความ"})
+		}
+
+		var userID uint
+		fmt.Sscanf(userIDStr, "%d", &userID)
+
+		// 2. จัดการไฟล์รูปภาพ
+		imagePath := ""
+		file, err := c.FormFile("image") // 'image' ต้องตรงกับชื่อใน FormData ของ Frontend
+		if err == nil && file != nil {
+			// ตรวจสอบและสร้างโฟลเดอร์สำหรับเก็บภาพเซฟลง Server หากยังไม่มี
+			uploadDir := "./app/uploads"
+			if err := os.MkdirAll(uploadDir, os.ModePerm); err != nil {
+				return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "ไม่สามารถสร้างโฟลเดอร์เก็บรูปได้"})
+			}
+
+			// ตั้งชื่อไฟล์ใหม่ด้วย UnixNano ป้องกันชื่อไฟล์ซ้ำกัน
+			newFileName := fmt.Sprintf("%d_%s", time.Now().UnixNano(), file.Filename)
+			imagePath = uploadDir + "/" + newFileName
+
+			// บันทึกไฟล์ลงใน Server เครื่องหลังบ้าน
+			if err := c.SaveFile(file, imagePath); err != nil {
+				return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "ไม่สามารถเซฟรูปภาพลงเซิร์ฟเวอร์ได้"})
+			}
+		}
+
+		// 3. บันทึกข้อมูลลงฐานข้อมูล (ตรวจสอบให้แน่ใจว่าได้แก้โครงสร้างตารางใน database.go สเต็ปถัดไปแล้ว)
+		feedback := database.Feedback{
+			UserID:    userID,
+			Message:   message,
+			ImagePath: imagePath,
+		}
+
+		if err := database.DB.Create(&feedback).Error; err != nil {
+			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "บันทึกข้อมูลลงฐานข้อมูลไม่สำเร็จ"})
+		}
+
+		return c.Status(fiber.StatusCreated).JSON(fiber.Map{"message": "ได้รับ Feedback เรียบร้อยครับ"})
 	})
 
 	// ── Multiplayer ───────────────────────────────────────────────────────────

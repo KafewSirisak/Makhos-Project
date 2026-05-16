@@ -55,8 +55,9 @@ type LeaderboardEntry struct {
 
 type Feedback struct {
 	ID        uint      `gorm:"primaryKey;autoIncrement"`
-	UserID    uint      `gorm:"index"` // เก็บ ID ผู้ใช้ที่ส่ง (ถ้ามี)
+	UserID    uint      `gorm:"index"`
 	Message   string    `gorm:"type:text"`
+	ImagePath string    // เพิ่มช่องนี้เพื่อเก็บเส้นทางไฟล์รูปภาพในเซิร์ฟเวอร์
 	CreatedAt time.Time
 }
 
