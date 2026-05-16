@@ -19,7 +19,7 @@ func main() {
 	app.Use("/app", static.New("./app"))
 
 	database.ConnectDB()
-	database.DB.AutoMigrate(&database.User{}, &database.GameResult{})
+	database.DB.AutoMigrate(&database.User{}, &database.GameResult{}, &database.Feedback{})
 
 	// ── Auth ──────────────────────────────────────────────────────────────────
 
@@ -76,6 +76,37 @@ func main() {
 			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "บันทึกไม่ได้"})
 		}
 		return c.Status(fiber.StatusCreated).JSON(fiber.Map{"message": "บันทึกสำเร็จ"})
+	})
+
+		// ── Feedback ──────────────────────────────────────────────────────────────
+
+	app.Post("/feedback", func(c fiber.Ctx) error {
+	    type FeedbackRequest struct {
+	        UserID  uint   `json:"userId"`
+	        Message string `json:"message"`
+	    }
+	
+	    var req FeedbackRequest
+	    if err := c.Bind().Body(&req); err != nil {
+	        return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+	            "error": "ข้อมูลไม่ถูกต้อง",
+	        })
+	    }
+	
+	    feedback := database.Feedback{
+	        UserID:  req.UserID,
+	        Message: req.Message,
+	    }
+	
+	    if err := database.DB.Create(&feedback).Error; err != nil {
+	        return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+	            "error": "ไม่สามารถบันทึก Feedback ได้",
+	        })
+	    }
+	
+	    return c.Status(fiber.StatusCreated).JSON(fiber.Map{
+	        "message": "ส่ง Feedback สำเร็จ ขอบคุณสำหรับคำแนะนำ",
+	    })
 	})
 
 	// ── Multiplayer ───────────────────────────────────────────────────────────
