@@ -52,6 +52,14 @@ type LeaderboardEntry struct {
 	Losses     int    `json:"losses"`
 }
 
+
+type Feedback struct {
+	ID        uint      `gorm:"primaryKey;autoIncrement"`
+	UserID    uint      `gorm:"index"` // เก็บ ID ผู้ใช้ที่ส่ง (ถ้ามี)
+	Message   string    `gorm:"type:text"`
+	CreatedAt time.Time
+}
+
 // ── User functions ────────────────────────────────────────────────────────────
 
 func createUser(db *gorm.DB, user *User) error {
@@ -93,3 +101,4 @@ func GetLeaderboard(limit int) ([]LeaderboardEntry, error) {
 		Scan(&entries).Error
 	return entries, err
 }
+
