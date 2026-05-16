@@ -8,7 +8,8 @@ import styles from "./page.module.css";
 const CreateRoomPage: FC = () => {
   const router = useRouter();
   const [seconds, setSeconds] = useState(0);
-  const [opponent, setOpponent] = useState<{ name: string; score: number } | null>(null);
+  const [opponent, setOpponent] = useState<{ name: string } | null>(null);
+  const [roomId] = useState(() => Math.floor(100000 + Math.random() * 900000).toString());
 
   // จับเวลา
   useEffect(() => {
@@ -33,7 +34,7 @@ const CreateRoomPage: FC = () => {
             <Image src="/retrun.png" width={32} height={32} alt="return" />
           </div>
         </div>
-        <span className={styles.roomId}>เลขห้อง : 123456</span>
+        <span className={styles.roomId}>เลขห้อง : {roomId}</span>
       </div>
 
       {/* เวลา */}
@@ -45,10 +46,7 @@ const CreateRoomPage: FC = () => {
         {/* ผู้เล่น 1 */}
         <div className={styles.playerCard}>
           <Image src="/profile.avif" width={100} height={100} alt="avatar" className={styles.avatar} />
-          <div className={styles.playerInfo}>
             <span className={styles.playerName}>Haowplee</span>
-            <span className={styles.playerScore}>1000</span>
-          </div>
         </div>
 
         {/* VS */}
@@ -59,10 +57,7 @@ const CreateRoomPage: FC = () => {
           {opponent ? (
             <>
               <Image src="/profile.avif" width={100} height={100} alt="avatar" className={styles.avatar} />
-              <div className={styles.playerInfo}>
                 <span className={styles.playerName}>{opponent.name}</span>
-                <span className={styles.playerScore}>{opponent.score}</span>
-              </div>
             </>
           ) : (
             <div className={styles.waiting}>
@@ -75,7 +70,7 @@ const CreateRoomPage: FC = () => {
       </div>
 
       {/* ปุ่มเล่นเลย */}
-      <div className={styles.playBtn} onClick={() => router.push("/game")}>
+      <div className={styles.playBtn} onClick={() => router.push("/online/create/play")}>
         <span>เล่นเลย</span>
       </div>
 

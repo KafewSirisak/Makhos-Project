@@ -56,7 +56,7 @@ const PlayOnlinePage: FC = () => {
           </div>
 
           {/* เล่นเลย */}
-          <div className={styles.imgBtn} onClick={() => router.push("/playonline/quick")}>
+          <div className={styles.imgBtn} onClick={() => router.push("/online/play")}>
             <Image src="/btng.jpg" fill alt="เล่นเลย" style={{ objectFit: "cover" }} />
             <span>เล่นเลย</span>
           </div>

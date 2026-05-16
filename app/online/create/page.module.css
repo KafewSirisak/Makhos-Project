@@ -93,16 +93,13 @@
   margin-top: -30px;
 }
 
-.playerInfo {
-  display: flex;
-  gap: 40px;
-  align-items: center;
-}
 
 .playerName {
   font-size: 18px;
   font-weight: 800;
   color: #fff;
+  text-align: center;   
+  width: 100%;          
 }
 
 

@@ -44,11 +44,11 @@ const SoundSettings: FC = () => {
   return (
     <>
       {[
-        { labelso: "ระดับเสียงดนตรี", value: music, set: setMusic },
-        { labelso: "ระดับเสียงเอฟเฟกต์", value: effect, set: setEffect },
+        { label: "ระดับเสียงดนตรี", value: music, set: setMusic },
+        { label: "ระดับเสียงเอฟเฟกต์", value: effect, set: setEffect },
       ].map((item) => (
-        <div key={item.labelso} className={styles.infoRowso}>
-          <span className={styles.settingLabel}>{item.labelso}</span>
+        <div key={item.label} className={styles.infoRowso}>
+          <span className={styles.settingLabel}>{item.label}</span>
           <div className={styles.sliderWrapper}>
             <input
               type="range"
