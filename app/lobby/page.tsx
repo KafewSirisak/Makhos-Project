@@ -57,7 +57,11 @@ const Lobby: FC = () => {
           id: String(data.id),
           score: 0,
         })
+        // เก็บไว้ใน localStorage
+        localStorage.setItem("userName", data.name)
+        localStorage.setItem("userId", String(data.id))
       })
+
       .catch(() => setIsLoggedIn(false))
   }, [])
 
@@ -84,7 +88,9 @@ const Lobby: FC = () => {
       {/* ===== แถวบน ===== */}
       <div className={styles.topBar}>
 
-        <div className={styles.profile}>
+        <div className={styles.profile} onClick={() => isLoggedIn && goTo("/profile")}
+          style={{ cursor: isLoggedIn ? "pointer" : "default" }}
+        >
           <Image
             src="/profile.avif"
             className={styles.avatar}
