@@ -13,48 +13,70 @@ interface LeaderboardEntry {
   losses: number
 }
 
+interface User {
+  name: string
+  id: string
+  score: number
+}
+
 const Lobby: FC = () => {
   const router = useRouter()
-  const [userName, setUserName] = useState("Guest")
-  const [userId, setUserId] = useState("")
+  const [isLoggedIn, setIsLoggedIn] = useState<boolean>(false)
+  const [user, setUser] = useState<User>({ name: "Guest", id: "", score: 0 })
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([])
 
   useEffect(() => {
-    // รับ token จาก social login ที่ส่งมาใน URL
+    // เช็ค token จาก URL ก่อน (Auth0 redirect)
     const params = new URLSearchParams(window.location.search)
     const urlToken = params.get("token")
     if (urlToken) {
       localStorage.setItem("token", urlToken)
+      // เอา token ออกจาก URL
       window.history.replaceState({}, "", "/lobby")
     }
 
-    // ดึงข้อมูล user จาก JWT
-    const token = urlToken || localStorage.getItem("token")
-    if (token) {
-      fetch("http://localhost:8000/me", {
-        headers: { Authorization: `Bearer ${token}` },
-      })
-        .then((r) => r.json())
-        .then((data) => {
-          if (data.name) setUserName(data.name)
-          if (data.id)   setUserId(String(data.id))
-        })
-        .catch(() => {})
+    const token = localStorage.getItem("token")
+    if (!token) {
+      setIsLoggedIn(false)
+      return
     }
 
-    // ดึง leaderboard
-    fetch("http://localhost:8000/leaderboard")
-      .then((r) => r.json())
-      .then((data: LeaderboardEntry[]) => {
-        const sorted = [...data].sort((a, b) => b.totalScore - a.totalScore)
-        setLeaderboard(sorted)
+    fetch("http://localhost:8000/me", {
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    })
+      .then(res => {
+        if (res.ok) return res.json()
+        throw new Error("not logged in")
       })
-      .catch(() => {})
+      .then(data => {
+        setIsLoggedIn(true)
+        setUser({
+          name: data.name,
+          id: String(data.id),
+          score: 0,
+        })
+      })
+      .catch(() => setIsLoggedIn(false))
   }, [])
 
   const goTo = (path: string): void => {
     router.push(path)
   }
+
+  const handleLogout = (): void => {
+    localStorage.removeItem("token")
+    router.push("/login")
+  }
+
+  const players = leaderboard.length > 0
+    ? leaderboard.map(e => ({ name: e.userName, score: e.totalScore }))
+    : [
+      { name: "Haowplee", score: 1000 },
+      { name: "TEP", score: 500 },
+      { name: "LNW", score: 200 },
+    ]
 
   return (
     <div className={styles.gamePage}>
@@ -62,7 +84,6 @@ const Lobby: FC = () => {
       {/* ===== แถวบน ===== */}
       <div className={styles.topBar}>
 
-        {/* โปรไฟล์ */}
         <div className={styles.profile}>
           <Image
             src="/profile.avif"
@@ -72,12 +93,18 @@ const Lobby: FC = () => {
             alt="avatar"
           />
           <div className={styles.info}>
-            <div className={styles.name}>{userName}</div>
-            <div className={styles.id}>ID: {userId || "-"}</div>
+            <div className={styles.name}>{isLoggedIn ? user.name : "Guest"}</div>
+            <div className={styles.id}>ID: {isLoggedIn ? user.id : "-"}</div>
+
+            {isLoggedIn && (
+              <div className={styles.scoreRow}>
+                <span className={styles.scoreLabel}>แต้มการเล่น</span>
+                <span className={styles.scoreValue}>{user.score}</span>
+              </div>
+            )}
           </div>
         </div>
 
-        {/* โลโก้ */}
         <div className={styles.logoWrapper}>
           <Image
             src="/logo.jpg"
@@ -88,16 +115,13 @@ const Lobby: FC = () => {
           />
         </div>
 
-        {/* ปุ่มออก */}
-        <div className={styles.logoutBtn} onClick={() => goTo("/login")}>
+        <div
+          className={styles.logoutBtn}
+          onClick={isLoggedIn ? handleLogout : () => goTo("/login")}
+        >
           <Image src="/logout.png" width={80} height={80} alt="logout-btn" />
           <div className={styles.iconCenter}>
-            <Image
-              src="/logoutic.png"
-              width={34}
-              height={34}
-              alt="logout-icon"
-            />
+            <Image src="/logoutic.png" width={34} height={34} alt="logout-icon" />
           </div>
         </div>
 
@@ -106,49 +130,43 @@ const Lobby: FC = () => {
       {/* ===== กลาง ===== */}
       <div className={styles.centerLayout}>
 
-        {/* อันดับ */}
         <div className={styles.rankingBox}>
           <div className={styles.rankingHeader}>
             <Image src="/crown.png" width={88} height={78} alt="crown" />
             <span>จัดอันดับ</span>
           </div>
           <div className={styles.rankingList}>
-            {leaderboard.length === 0 ? (
-              <div style={{ textAlign: "center", padding: "16px", color: "#888" }}>
-                ยังไม่มีข้อมูล
-              </div>
-            ) : (
-              leaderboard.map((entry, index) => (
-                <div key={entry.userId} className={styles.rankingItem}>
-                  <div className={styles.rankLeft}>
-                    <span className={`${styles.rank} ${
-                      index === 0 ? styles.gold :
-                      index === 1 ? styles.silver :
+            {players.map((player, index) => (
+              <div key={index} className={styles.rankingItem}>
+                <div className={styles.rankLeft}>
+                  <span className={`${styles.rank} ${index === 0 ? styles.gold :
+                    index === 1 ? styles.silver :
                       styles.bronze
                     }`}>
-                      {index + 1}
-                    </span>
-                    <span className={styles.playerName}>{entry.userName}</span>
-                  </div>
-                  <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end" }}>
-                    <span className={styles.score}>{entry.totalScore}</span>
-                    <span style={{ fontSize: 11, color: "#888" }}>
-                      ✅{entry.wins} ❌{entry.losses}
-                    </span>
-                  </div>
+                    {index + 1}
+                  </span>
+                  <span className={styles.playerName}>{player.name}</span>
                 </div>
-              ))
-            )}
+                <span className={styles.score}>{player.score}</span>
+              </div>
+            ))}
           </div>
         </div>
 
-        {/* ปุ่มเมนู */}
-        <div className={styles.menuRight}>
-          <div className={styles.imgBtn} onClick={() => goTo("/online")}>
+        <div className={isLoggedIn ? styles.menuRightlo : styles.menuRight}>
+          <div className={isLoggedIn ? styles.imgBtnlo : styles.imgBtn} onClick={() => goTo("/online")}>
             <Image src="/btn.jpg" fill alt="เล่นออนไลน์" style={{ objectFit: "cover" }} />
             <span>เล่นออนไลน์</span>
           </div>
-          <div className={styles.imgBtn} onClick={() => goTo("/gameai")}>
+
+          {isLoggedIn && (
+            <div className={styles.imgBtnlo} onClick={() => goTo("/ranking")}>
+              <Image src="/btn.jpg" fill alt="จัดอันดับ" style={{ objectFit: "cover" }} />
+              <span>จัดอันดับ</span>
+            </div>
+          )}
+
+          <div className={isLoggedIn ? styles.imgBtnlo : styles.imgBtn} onClick={() => goTo("/gameai")}>
             <Image src="/btn.jpg" fill alt="เล่น vs AI" style={{ objectFit: "cover" }} />
             <span>เล่น vs AI</span>
           </div>
