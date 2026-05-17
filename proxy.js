@@ -12,7 +12,7 @@ export async function proxy(request) {
 
       if (session?.user) {
         try {
-          await fetch("http://localhost:8000/auth/social-sync", {
+          const res = await fetch("http://localhost:8000/auth/social-sync", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
@@ -21,6 +21,13 @@ export async function proxy(request) {
               sub: session.user.sub,
             }),
           });
+          const data = await res.json();
+
+          if (data.token) {
+            return NextResponse.redirect(
+              new URL(`/lobby?token=${data.token}`, baseUrl)
+            );
+          }
         } catch {
           console.warn("Go sync failed");
         }

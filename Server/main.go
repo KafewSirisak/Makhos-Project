@@ -1,10 +1,13 @@
 package main
 
 import (
+	"strings"
+
+	"github.com/KafewSirisak/Makhos-Project/Server/database"
 	"github.com/gofiber/fiber/v3"
 	"github.com/gofiber/fiber/v3/middleware/cors"
 	"github.com/gofiber/fiber/v3/middleware/static"
-	"github.com/KafewSirisak/Makhos-Project/Server/database"
+	"github.com/golang-jwt/jwt/v5"
 	"golang.org/x/crypto/bcrypt"
 )
 
@@ -49,6 +52,37 @@ func main() {
 	app.Post("/login", database.Login)
 	app.Post("/auth/social-sync", database.SocialSync)
 
+	// GET /me — ดึงข้อมูล user จาก JWT token
+	app.Get("/me", func(c fiber.Ctx) error {
+		authHeader := c.Get("Authorization")
+		if authHeader == "" {
+			return c.Status(401).JSON(fiber.Map{"error": "unauthorized"})
+		}
+
+		tokenStr := strings.TrimPrefix(authHeader, "Bearer ")
+
+		token, err := jwt.Parse(tokenStr, func(t *jwt.Token) (any, error) {
+			return database.JwtKey, nil
+		})
+		if err != nil || !token.Valid {
+			return c.Status(401).JSON(fiber.Map{"error": "invalid token"})
+		}
+
+		claims := token.Claims.(jwt.MapClaims)
+		userID := uint(claims["user_id"].(float64))
+
+		var user database.User
+		if err := database.DB.First(&user, userID).Error; err != nil {
+			return c.Status(404).JSON(fiber.Map{"error": "user not found"})
+		}
+
+		return c.JSON(fiber.Map{
+			"id":    user.ID,
+			"name":  user.Name,
+			"email": user.Email,
+		})
+	})
+
 	// ── Leaderboard ───────────────────────────────────────────────────────────
 
 	app.Get("/leaderboard", func(c fiber.Ctx) error {
@@ -84,7 +118,6 @@ func main() {
 		return c.JSON(fiber.Map{"online": hub.onlineCount()})
 	})
 
-	// WebSocket — ใช้ gorilla/websocket ผ่าน adaptor
 	app.Get("/ws/game", HandleGameWS)
 
 	app.Listen(":8000")
