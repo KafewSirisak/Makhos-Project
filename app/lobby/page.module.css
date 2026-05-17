@@ -318,9 +318,9 @@
   z-index: 2;
 }
 
-.imgBtnLogin:hover {
+.imgBtnlo:hover {
   transform: scale(1.05);
   filter: brightness(1.12);
 }
 
-.imgBtnLogin:active { transform: scale(0.97); }
+.imgBtnlo:active { transform: scale(0.97); }
