@@ -26,7 +26,7 @@ const ProfilePage: FC = () => {
       return
     }
 
-    fetch("http://localhost:8000/me", {
+    fetch(process.env.NEXT_PUBLIC_BACKEND_URL +"/me", {
       headers: { Authorization: `Bearer ${token}` },
     })
       .then(res => res.ok ? res.json() : Promise.reject())

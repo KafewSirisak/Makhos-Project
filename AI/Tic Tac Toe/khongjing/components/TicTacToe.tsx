@@ -41,7 +41,7 @@ export default function TicTacToe() {
 
   // On first load, ping Python server to check if it's alive
   useEffect(() => {
-    fetch("http://localhost:8000/best-move", {
+    fetch(process.env.NEXT_PUBLIC_BACKEND_URL + "/best-move", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ board: [[0,0,0],[0,0,0],[0,0,0]] }),
@@ -68,7 +68,7 @@ export default function TicTacToe() {
       [board[6], board[7], board[8]],
     ];
 
-    fetch("http://localhost:8000/best-move", {
+    fetch( process.env.NEXT_PUBLIC_BACKEND_URL + "/best-move", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ board: board3x3 }),
@@ -116,7 +116,7 @@ export default function TicTacToe() {
 
   function checkConnection() {
     setMode("checking");
-    fetch("http://localhost:8000/best-move", {
+    fetch(process.env.NEXT_PUBLIC_BACKEND_URL + "/best-move", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ board: [[0,0,0],[0,0,0],[0,0,0]] }),

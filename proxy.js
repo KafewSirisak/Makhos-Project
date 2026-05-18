@@ -12,7 +12,8 @@ export async function proxy(request) {
 
       if (session?.user) {
         try {
-          const res = await fetch("http://localhost:8000/auth/social-sync", {
+          const backUrl = process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:8000";
+          const res = await fetch(backUrl+"/auth/social-sync", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
@@ -57,5 +58,5 @@ export async function proxy(request) {
 }
 
 export const config = {
-  matcher: ["/auth/(.*)", "/lobby(.*)", "/online(.*)", "/gameai(.*)"],
+  matcher: ["/auth/(.*)", "/online(.*)"],
 };

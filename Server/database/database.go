@@ -3,17 +3,24 @@ package database
 import (
 	"fmt"
 	"log"
+	"os"
 	"time"
 
+	"github.com/joho/godotenv"
+	"golang.org/x/crypto/bcrypt"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
-	"golang.org/x/crypto/bcrypt"
 )
 
 var DB *gorm.DB
 
 func ConnectDB() {
-	dsn := "host=localhost user=postgres password=1234 dbname=account port=5432 sslmode=disable"
+
+	if err := godotenv.Load(); err != nil {
+		log.Println("No .env file found or cannot load .env")
+	}
+
+	dsn := "host=localhost user=" + os.Getenv("DB_USER") + " password=" + os.Getenv("DB_PASSWORD") + " dbname=makhos port=5432 sslmode=disable"
 
 	var err error
 	DB, err = gorm.Open(postgres.Open(dsn), &gorm.Config{})
@@ -27,7 +34,7 @@ func ConnectDB() {
 // ── Models ────────────────────────────────────────────────────────────────────
 
 type User struct {
-	ID       uint   `gorm:"primaryKey;autoIncrement"`
+	ID       uint `gorm:"primaryKey;autoIncrement"`
 	Name     string
 	Email    string `gorm:"unique"`
 	Password string
@@ -36,9 +43,9 @@ type User struct {
 }
 
 type GameResult struct {
-	ID        uint      `gorm:"primaryKey;autoIncrement"`
-	UserID    uint      `gorm:"index"`
-	User      User      `gorm:"foreignKey:UserID"`
+	ID        uint `gorm:"primaryKey;autoIncrement"`
+	UserID    uint `gorm:"index"`
+	User      User `gorm:"foreignKey:UserID"`
 	Won       bool
 	Score     int
 	CreatedAt time.Time
@@ -52,11 +59,10 @@ type LeaderboardEntry struct {
 	Losses     int    `json:"losses"`
 }
 
-
 type Feedback struct {
-	ID        uint      `gorm:"primaryKey;autoIncrement"`
-	UserID    uint      `gorm:"index"` // เก็บ ID ผู้ใช้ที่ส่ง (ถ้ามี)
-	Message   string    `gorm:"type:text"`
+	ID        uint   `gorm:"primaryKey;autoIncrement"`
+	UserID    uint   `gorm:"index"` // เก็บ ID ผู้ใช้ที่ส่ง (ถ้ามี)
+	Message   string `gorm:"type:text"`
 	CreatedAt time.Time
 }
 
@@ -70,8 +76,6 @@ func createUser(db *gorm.DB, user *User) error {
 	user.Password = string(hashedPassword)
 	return db.Create(user).Error
 }
-
-
 
 // ── GameResult functions ──────────────────────────────────────────────────────
 
@@ -101,4 +105,3 @@ func GetLeaderboard(limit int) ([]LeaderboardEntry, error) {
 		Scan(&entries).Error
 	return entries, err
 }
-

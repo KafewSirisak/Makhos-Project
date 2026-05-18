@@ -1,6 +1,8 @@
 package main
 
 import (
+	"log"
+	"os"
 	"strings"
 
 	"github.com/KafewSirisak/Makhos-Project/Server/database"
@@ -8,14 +10,19 @@ import (
 	"github.com/gofiber/fiber/v3/middleware/cors"
 	"github.com/gofiber/fiber/v3/middleware/static"
 	"github.com/golang-jwt/jwt/v5"
+	"github.com/joho/godotenv"
 	"golang.org/x/crypto/bcrypt"
 )
 
 func main() {
 	app := fiber.New()
 
+	if err := godotenv.Load(); err != nil {
+		log.Println("No .env file found or cannot load .env")
+	}
+
 	app.Use(cors.New(cors.Config{
-		AllowOrigins: []string{"http://localhost:3000"},
+		AllowOrigins: []string{os.Getenv("APP_ALLOW_URL"), "http://localhost:6060", "http://localhost:3000"},
 		AllowHeaders: []string{"Origin, Content-Type, Accept, Authorization"},
 	}))
 
@@ -112,35 +119,35 @@ func main() {
 		return c.Status(fiber.StatusCreated).JSON(fiber.Map{"message": "บันทึกสำเร็จ"})
 	})
 
-		// ── Feedback ──────────────────────────────────────────────────────────────
+	// ── Feedback ──────────────────────────────────────────────────────────────
 
 	app.Post("/feedback", func(c fiber.Ctx) error {
-	    type FeedbackRequest struct {
-	        UserID  uint   `json:"userId"`
-	        Message string `json:"message"`
-	    }
-	
-	    var req FeedbackRequest
-	    if err := c.Bind().Body(&req); err != nil {
-	        return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-	            "error": "ข้อมูลไม่ถูกต้อง",
-	        })
-	    }
-	
-	    feedback := database.Feedback{
-	        UserID:  req.UserID,
-	        Message: req.Message,
-	    }
-	
-	    if err := database.DB.Create(&feedback).Error; err != nil {
-	        return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-	            "error": "ไม่สามารถบันทึก Feedback ได้",
-	        })
-	    }
-	
-	    return c.Status(fiber.StatusCreated).JSON(fiber.Map{
-	        "message": "ส่ง Feedback สำเร็จ ขอบคุณสำหรับคำแนะนำ",
-	    })
+		type FeedbackRequest struct {
+			UserID  uint   `json:"userId"`
+			Message string `json:"message"`
+		}
+
+		var req FeedbackRequest
+		if err := c.Bind().Body(&req); err != nil {
+			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+				"error": "ข้อมูลไม่ถูกต้อง",
+			})
+		}
+
+		feedback := database.Feedback{
+			UserID:  req.UserID,
+			Message: req.Message,
+		}
+
+		if err := database.DB.Create(&feedback).Error; err != nil {
+			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+				"error": "ไม่สามารถบันทึก Feedback ได้",
+			})
+		}
+
+		return c.Status(fiber.StatusCreated).JSON(fiber.Map{
+			"message": "ส่ง Feedback สำเร็จ ขอบคุณสำหรับคำแนะนำ",
+		})
 	})
 
 	// ── Multiplayer ───────────────────────────────────────────────────────────
@@ -151,5 +158,5 @@ func main() {
 
 	app.Get("/ws/game", HandleGameWS)
 
-	app.Listen(":8000")
+	app.Listen(":" + os.Getenv("PORT"))
 }
