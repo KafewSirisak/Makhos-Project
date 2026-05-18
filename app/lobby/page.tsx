@@ -26,36 +26,22 @@ const Lobby: FC = () => {
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([])
 
   useEffect(() => {
-<<<<<<< HEAD
-    fetch("http://localhost:3000/login", { credentials: "include" })
-      .then(res => {
-        if (res.ok) return res.json()
-        throw new Error("not logged in")
-      })
-      .then(data => {
-        setIsLoggedIn(true)
-        setUser(data)
-      })
-=======
-    // เช็ค token จาก URL ก่อน (Auth0 redirect)
+    // รับ token จาก URL (Auth0 redirect)
     const params = new URLSearchParams(window.location.search)
     const urlToken = params.get("token")
     if (urlToken) {
       localStorage.setItem("token", urlToken)
-      // เอา token ออกจาก URL
       window.history.replaceState({}, "", "/lobby")
     }
 
-    const token = localStorage.getItem("token")
+    const token = urlToken || localStorage.getItem("token")
     if (!token) {
       setIsLoggedIn(false)
       return
     }
 
     fetch("http://localhost:8000/me", {
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
+      headers: { Authorization: `Bearer ${token}` },
     })
       .then(res => {
         if (res.ok) return res.json()
@@ -63,52 +49,38 @@ const Lobby: FC = () => {
       })
       .then(data => {
         setIsLoggedIn(true)
-        setUser({
-          name: data.name,
-          id: String(data.id),
-          score: 0,
-        })
-        // เก็บไว้ใน localStorage
+        setUser({ name: data.name, id: String(data.id), score: 0 })
         localStorage.setItem("userName", data.name)
         localStorage.setItem("userId", String(data.id))
       })
-
->>>>>>> 778d6db607bf46df97bbf2cdfc509d48fda18519
       .catch(() => setIsLoggedIn(false))
+
+    // ดึง leaderboard
+    fetch("http://localhost:8000/leaderboard")
+      .then(r => r.json())
+      .then((data: LeaderboardEntry[]) => {
+        const sorted = [...data].sort((a, b) => b.totalScore - a.totalScore)
+        setLeaderboard(sorted)
+      })
+      .catch(() => {})
   }, [])
 
-  const goTo = (path: string): void => {
-    router.push(path)
-  }
+  const goTo = (path: string): void => { router.push(path) }
 
   const handleLogout = (): void => {
-<<<<<<< HEAD
-    fetch("http://localhost:3000/logout", {
-      method: "POST",
-      credentials: "include",
-    }).finally(() => {
-      router.push("/login")
-    })
-=======
     localStorage.removeItem("token")
+    localStorage.removeItem("userName")
+    localStorage.removeItem("userId")
     router.push("/login")
->>>>>>> 778d6db607bf46df97bbf2cdfc509d48fda18519
   }
 
   const players = leaderboard.length > 0
     ? leaderboard.map(e => ({ name: e.userName, score: e.totalScore }))
     : [
-<<<<<<< HEAD
         { name: "Haowplee", score: 1000 },
         { name: "TEP", score: 500 },
         { name: "LNW", score: 200 },
       ]
-=======
-      { name: "Haowplee", score: 1000 },
-      { name: "TEP", score: 500 },
-      { name: "LNW", score: 200 },
-    ]
->>>>>>> 778d6db607bf46df97bbf2cdfc509d48fda18519
 
   return (
     <div className={styles.gamePage}>
@@ -116,13 +88,11 @@ const Lobby: FC = () => {
       {/* ===== แถวบน ===== */}
       <div className={styles.topBar}>
 
-<<<<<<< HEAD
-        <div className={styles.profile}>
-=======
-        <div className={styles.profile} onClick={() => isLoggedIn && goTo("/profile")}
+        <div
+          className={styles.profile}
+          onClick={() => isLoggedIn && goTo("/profile")}
           style={{ cursor: isLoggedIn ? "pointer" : "default" }}
         >
->>>>>>> 778d6db607bf46df97bbf2cdfc509d48fda18519
           <Image
             src="/profile.avif"
             className={styles.avatar}
@@ -133,7 +103,6 @@ const Lobby: FC = () => {
           <div className={styles.info}>
             <div className={styles.name}>{isLoggedIn ? user.name : "Guest"}</div>
             <div className={styles.id}>ID: {isLoggedIn ? user.id : "-"}</div>
-
             {isLoggedIn && (
               <div className={styles.scoreRow}>
                 <span className={styles.scoreLabel}>แต้มการเล่น</span>
@@ -177,18 +146,11 @@ const Lobby: FC = () => {
             {players.map((player, index) => (
               <div key={index} className={styles.rankingItem}>
                 <div className={styles.rankLeft}>
-<<<<<<< HEAD
                   <span className={`${styles.rank} ${
                     index === 0 ? styles.gold :
                     index === 1 ? styles.silver :
                     styles.bronze
                   }`}>
-=======
-                  <span className={`${styles.rank} ${index === 0 ? styles.gold :
-                    index === 1 ? styles.silver :
-                      styles.bronze
-                    }`}>
->>>>>>> 778d6db607bf46df97bbf2cdfc509d48fda18519
                     {index + 1}
                   </span>
                   <span className={styles.playerName}>{player.name}</span>
@@ -199,33 +161,26 @@ const Lobby: FC = () => {
           </div>
         </div>
 
-<<<<<<< HEAD
-        <div className={styles.menuRight}>
-          <div className={styles.imgBtn} onClick={() => goTo("/online")}>
-=======
         <div className={isLoggedIn ? styles.menuRightlo : styles.menuRight}>
-          <div className={isLoggedIn ? styles.imgBtnlo : styles.imgBtn} onClick={() => goTo("/online")}>
->>>>>>> 778d6db607bf46df97bbf2cdfc509d48fda18519
+          <div
+            className={isLoggedIn ? styles.imgBtnlo : styles.imgBtn}
+            onClick={() => goTo("/online")}
+          >
             <Image src="/btn.jpg" fill alt="เล่นออนไลน์" style={{ objectFit: "cover" }} />
             <span>เล่นออนไลน์</span>
           </div>
 
           {isLoggedIn && (
-<<<<<<< HEAD
-            <div className={styles.imgBtn} onClick={() => goTo("/ranking")}>
-=======
             <div className={styles.imgBtnlo} onClick={() => goTo("/ranking")}>
->>>>>>> 778d6db607bf46df97bbf2cdfc509d48fda18519
               <Image src="/btn.jpg" fill alt="จัดอันดับ" style={{ objectFit: "cover" }} />
               <span>จัดอันดับ</span>
             </div>
           )}
 
-<<<<<<< HEAD
-          <div className={styles.imgBtn} onClick={() => goTo("/gameai")}>
-=======
-          <div className={isLoggedIn ? styles.imgBtnlo : styles.imgBtn} onClick={() => goTo("/gameai")}>
->>>>>>> 778d6db607bf46df97bbf2cdfc509d48fda18519
+          <div
+            className={isLoggedIn ? styles.imgBtnlo : styles.imgBtn}
+            onClick={() => goTo("/gameai")}
+          >
             <Image src="/btn.jpg" fill alt="เล่น vs AI" style={{ objectFit: "cover" }} />
             <span>เล่น vs AI</span>
           </div>

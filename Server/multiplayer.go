@@ -42,7 +42,7 @@ type GameSession struct {
 	Board     [8][8]int
 	Turn      string
 	StartedAt time.Time
-	Done      bool
+	Done      bool	
 }
 
 type WSMessage struct {
