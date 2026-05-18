@@ -37,11 +37,16 @@ export async function proxy(request) {
     },
   });
 
-  const { pathname } = request.nextUrl;
+  const { pathname, search } = request.nextUrl;
 
   if (pathname.startsWith("/auth")) {
     return await auth0.middleware(request);
   }
+
+  if (pathname === "/lobby" && search.includes("token=")) {
+  return NextResponse.next();
+  }
+  
 
   const protectedPaths = ["/lobby", "/online", "/gameai"];
   const isProtected = protectedPaths.some((p) => pathname.startsWith(p));
