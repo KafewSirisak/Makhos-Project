@@ -77,7 +77,6 @@ func SyncSocialUser(sub, email, name, provider string) (*User, error) {
 		}
 	} else {
 		// มีอยู่แล้ว — อัปเดตชื่อ
-		DB.Model(&user).Update("name", name)
 	}
  
 	return &user, nil

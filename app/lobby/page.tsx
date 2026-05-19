@@ -73,6 +73,7 @@ const Lobby: FC = () => {
     localStorage.removeItem("userId")
     router.push("/login")
   }
+  
 
   const players = leaderboard.length > 0
     ? leaderboard.map(e => ({ name: e.userName, score: e.totalScore }))
