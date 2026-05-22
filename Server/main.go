@@ -139,5 +139,5 @@ func main() {
 	// WebSocket — ใช้ gorilla/websocket ผ่าน adaptor
 	app.Get("/ws/game", HandleGameWS)
 
-	app.Listen(":8000")
+	app.Listen(":" + os.Getenv("PORT"))
 }
