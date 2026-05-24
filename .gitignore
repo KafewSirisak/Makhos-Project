@@ -2,8 +2,8 @@
 
 # dependencies
 /.vscode
-node_modules/
-.pnp
+/node_modules
+/.pnp
 .pnp.*
 .yarn/*
 !.yarn/patches
@@ -12,15 +12,14 @@ node_modules/
 !.yarn/versions
 
 # testing
-coverage/
-.pytest_cache/
+/coverage
 
 # next.js
-.next/
-out/
+/.next/
+/out/
 
 # production
-build/
+/build
 
 # misc
 .DS_Store
@@ -42,12 +41,3 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# python
-__pycache__/
-*.py[cod]
-*.pyo
-*.pyd
-
-# AI training outputs / weights
-AI/weights/
-AI/weights.json
