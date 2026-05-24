@@ -40,7 +40,7 @@ const Lobby: FC = () => {
       return
     }
 
-    fetch("http://localhost:8000/me", {
+    fetch(`${process.env.NEXT_PUBLIC_BACKEND_URL}/me`, {
       headers: { Authorization: `Bearer ${token}` },
     })
       .then(res => {
@@ -56,7 +56,7 @@ const Lobby: FC = () => {
       .catch(() => setIsLoggedIn(false))
 
     // ดึง leaderboard
-    fetch("http://localhost:8000/leaderboard")
+    fetch(`${process.env.NEXT_PUBLIC_BACKEND_URL}/leaderboard`)
       .then(r => r.json())
       .then((data: LeaderboardEntry[]) => {
         const sorted = [...data].sort((a, b) => b.totalScore - a.totalScore)
