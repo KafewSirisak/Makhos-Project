@@ -25,13 +25,14 @@ func ConnectDB() {
 // ── Models ────────────────────────────────────────────────────────────────────
 
 type User struct {
-	ID       uint   `gorm:"primaryKey;autoIncrement"`
-	Name     string
-	Email    string `gorm:"unique"`
-	Password string
-	Sub      string `gorm:"uniqueIndex;default:null"`
-	Provider string
-	Avatar   string `gorm:"type:text"` // base64 image
+    ID       uint   `gorm:"primaryKey;autoIncrement"`
+    Name     string
+    Email    string `gorm:"unique"`
+    Password string
+    Sub      string `gorm:"uniqueIndex;default:null"`
+    Provider string
+    Avatar   string
+    EloScore int    `gorm:"default:1000"` // ← เพิ่มอันนี้
 }
 
 type GameResult struct {
@@ -41,6 +42,8 @@ type GameResult struct {
 	Won       bool
 	Score     int
 	CreatedAt time.Time
+	EloDelta   int  `json:"eloDelta"`
+	OpponentID uint `json:"opponentId"`
 }
 
 type LeaderboardEntry struct {

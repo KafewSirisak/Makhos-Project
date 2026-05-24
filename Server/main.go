@@ -4,6 +4,7 @@ import (
 	"encoding/base64"
 	"io"
 	"strings"
+	"math"
 
 	"github.com/KafewSirisak/Makhos-Project/Server/database"
 	"github.com/gofiber/fiber/v3"
@@ -30,6 +31,21 @@ func getUserIDFromToken(c fiber.Ctx) (uint, error) {
 	claims := token.Claims.(jwt.MapClaims)
 	return uint(claims["user_id"].(float64)), nil
 }
+
+// ── Elo Calculation Helper ────────────────────────────────────────────────────
+
+func calculateELO(playerElo, opponentElo int, won bool) int {
+	k := 32.0
+	expected := 1.0 / (1.0 + math.Pow(10, float64(opponentElo-playerElo)/400.0))
+	result := 0.0
+	if won {
+		result = 1.0
+	}
+	newElo := float64(playerElo) + k*(result-expected)
+	return int(math.Round(newElo))
+}
+
+// ── Main ──────────────────────────────────────────────────────────────────────
 
 func main() {
 	app := fiber.New(fiber.Config{
@@ -156,21 +172,57 @@ func main() {
 		return c.JSON(entries)
 	})
 
+	// ── Game Result ───────────────────────────────────────────────────────────
+
 	app.Post("/game/result", func(c fiber.Ctx) error {
 		type Body struct {
-			UserID   uint   `json:"userId"`
-			UserName string `json:"userName"`
-			Won      bool   `json:"won"`
-			Score    int    `json:"score"`
+			UserID     uint `json:"userId"`
+			OpponentID uint `json:"opponentId"` // 0 = AI
+			Won        bool `json:"won"`
 		}
 		var b Body
 		if err := c.Bind().Body(&b); err != nil {
 			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "ข้อมูลไม่ถูกต้อง"})
 		}
-		if err := database.SaveGameResult(b.UserID, b.UserName, b.Won, b.Score); err != nil {
-			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "บันทึกไม่ได้"})
+
+		var player database.User
+		if err := database.DB.First(&player, b.UserID).Error; err != nil {
+			return c.Status(404).JSON(fiber.Map{"error": "ไม่พบ user"})
 		}
-		return c.Status(fiber.StatusCreated).JSON(fiber.Map{"message": "บันทึกสำเร็จ"})
+
+		// ถ้า OpponentID = 0 ให้ใช้ ELO ของ AI (fixed 1200)
+		// ถ้ามี OpponentID จริงให้ดึงจาก DB
+		const aiElo = 1200
+		opponentElo := aiElo
+		if b.OpponentID != 0 {
+			var opponent database.User
+			if err := database.DB.First(&opponent, b.OpponentID).Error; err == nil {
+				opponentElo = opponent.EloScore
+			}
+		}
+
+		// คำนวณ ELO
+		oldElo := player.EloScore
+		newElo := calculateELO(player.EloScore, opponentElo, b.Won)
+		delta := newElo - oldElo
+
+		// อัพเดท ELO ลง DB
+		database.DB.Model(&player).Update("elo_score", newElo)
+
+		// บันทึก match history
+		database.DB.Create(&database.GameResult{
+			UserID:     b.UserID,
+			OpponentID: b.OpponentID,
+			Won:        b.Won,
+			EloDelta:   delta,
+		})
+
+		return c.JSON(fiber.Map{
+			"message": "บันทึกสำเร็จ",
+			"oldElo":  oldElo,
+			"newElo":  newElo,
+			"delta":   delta,
+		})
 	})
 
 	// ── Multiplayer ───────────────────────────────────────────────────────────
