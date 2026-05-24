@@ -53,7 +53,7 @@ func main() {
 	})
 
 	app.Use(cors.New(cors.Config{
-		AllowOrigins: []string{"http://localhost:3000"},
+		AllowOrigins: []string{"https://makhosb.wattanapong.com"},
 		AllowHeaders: []string{"Origin, Content-Type, Accept, Authorization"},
 	}))
 
