@@ -3,11 +3,13 @@ package database
 import (
 	"fmt"
 	"log"
+	"os"
 	"time"
 
+	"github.com/joho/godotenv"
+	"golang.org/x/crypto/bcrypt"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
-	"golang.org/x/crypto/bcrypt"
 )
 
 var DB *gorm.DB
@@ -36,9 +38,9 @@ type User struct {
 }
 
 type GameResult struct {
-	ID        uint      `gorm:"primaryKey;autoIncrement"`
-	UserID    uint      `gorm:"index"`
-	User      User      `gorm:"foreignKey:UserID"`
+	ID        uint `gorm:"primaryKey;autoIncrement"`
+	UserID    uint `gorm:"index"`
+	User      User `gorm:"foreignKey:UserID"`
 	Won       bool
 	Score     int
 	CreatedAt time.Time
@@ -52,6 +54,13 @@ type LeaderboardEntry struct {
 	TotalScore int    `json:"totalScore"`
 	Wins       int    `json:"wins"`
 	Losses     int    `json:"losses"`
+}
+
+type Feedback struct {
+	ID        uint   `gorm:"primaryKey;autoIncrement"`
+	UserID    uint   `gorm:"index"` // เก็บ ID ผู้ใช้ที่ส่ง (ถ้ามี)
+	Message   string `gorm:"type:text"`
+	CreatedAt time.Time
 }
 
 // ── User functions ────────────────────────────────────────────────────────────

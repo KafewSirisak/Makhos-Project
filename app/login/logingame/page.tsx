@@ -10,7 +10,7 @@ const LoginPage: FC = () => {
   const handleNormalLogin = async (e: FormEvent<HTMLFormElement>): Promise<void> => {
     e.preventDefault();
     try {
-      const res = await fetch("http://localhost:8000/login", {
+      const res = await fetch( process.env.NEXT_PUBLIC_BACKEND_URL + "/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, password }),
