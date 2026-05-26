@@ -82,7 +82,7 @@ DIFFICULTY = {
     "easy":   {"max_sims": 200,    "time_limit": None, "ucb_c": 1.41, "rollout_depth": 0},
     "normal": {"max_sims": 600,    "time_limit": None, "ucb_c": 1.41, "rollout_depth": 0},
     "hard":   {"max_sims": 2000,   "time_limit": None, "ucb_c": 1.41, "rollout_depth": 1},
-    "expert": {"max_sims": 999999, "time_limit": 5.0,  "ucb_c": 1.0,  "rollout_depth": 2},
+    "expert": {"max_sims": 999999, "time_limit": None,  "ucb_c": 1.0,  "rollout_depth": 6},
 }
 
 # =============================================================================
@@ -126,10 +126,15 @@ def weights_are_maxed(w: dict) -> bool:
             if abs(val - hi) < 1.0: maxed += 1
     return maxed >= 5
 
-def load_weights() -> dict:
-    if os.path.exists(WEIGHTS_FILE):
+def load_weights(path: str = WEIGHTS_FILE) -> dict:
+    # If specific path requested but missing, fall back to WEIGHTS_FILE
+    if not os.path.exists(path):
+        if path != WEIGHTS_FILE:
+            print(f"[Expert] '{path}' not found, falling back to '{WEIGHTS_FILE}'.")
+        path = WEIGHTS_FILE
+    if os.path.exists(path):
         try:
-            with open(WEIGHTS_FILE) as f:
+            with open(path) as f:
                 saved = json.load(f)
             w = DEFAULT_WEIGHTS.copy()
             w.update(saved)
@@ -138,7 +143,7 @@ def load_weights() -> dict:
                 w = DEFAULT_WEIGHTS.copy()
                 save_weights(w)
             else:
-                print(f"[Expert] Loaded weights: {w}")
+                print(f"[Expert] Loaded weights from '{path}': {w}")
             return w
         except Exception as e:
             print(f"[Expert] Could not load weights ({e}), using defaults.")
