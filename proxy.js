@@ -57,10 +57,12 @@ export async function proxy(request) {
   const protectedPaths = ["/lobby", "/online", "/gameai"]
   const isProtected = protectedPaths.some((p) => pathname.startsWith(p))
 
-  if (isProtected) {
+ if (isProtected) {
     const session = await auth0.getSession(request)
     if (!session) {
-      return NextResponse.redirect(new URL("/login", request.url))
+      if (pathname.startsWith("/online")) {
+        return NextResponse.redirect(new URL("/login", request.url))
+      }
     }
   }
 
