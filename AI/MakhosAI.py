@@ -61,10 +61,10 @@ MAX_GAME_MOVES = 300
 #  DIFFICULTY SETTINGS
 # =============================================================================
 DIFFICULTY = {
-    "easy":   {"depth": 1, "random_rate": 0.6},
-    "normal": {"depth": 2, "random_rate": 0.3},
-    "hard":   {"depth": 3, "random_rate": 0.1},
-    "expert": {"depth": 6, "random_rate": 0.0},  # full depth, no random, RL weights
+    "easy":   {"depth": 3, "random_rate": 0.0},
+    "normal": {"depth": 5, "random_rate": 0.0},
+    "hard":   {"depth": 7, "random_rate": 0.0},
+    "expert": {"depth": 9, "random_rate": 0.0},  # full depth, no random, RL weights
 }
 
 # =============================================================================
