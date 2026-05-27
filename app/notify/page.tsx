@@ -42,7 +42,7 @@ const NotifyPage: FC = () => {
         <div className={styles.headerCenter}>
           <Image src="/logo.jpg" alt="Makhos Logo" width={160} height={65} className={styles.logo} />
           <div className={styles.divider} />
-          <span className={styles.headerTitle}>Feedback</span>
+          <span className={styles.headerTitle}>แจ้งระบบ</span>
         </div>
 
         <div className={styles.headerRight} />
