@@ -139,7 +139,6 @@ const Home = ({ params }: PageProps) => {
   return (
     <div style={s.page}>
       <div style={s.container}>
-        <div className="text-white">ระดับ AI : {level}</div>
 
         {/* ช่องเก็บหมากดำ (บน) */}
         <CapturedBar pieces={capturedBlack} color="black" />
