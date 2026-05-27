@@ -1,6 +1,6 @@
 "use client";
 
-import { FC, useEffect, useState } from "react";
+import { FC, useEffect, useState, use } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import {
@@ -9,9 +9,13 @@ import {
   isRed, isBlack, isKing,
 } from "@/app/lib/makhos";
 
-const LEVEL = "expert";
+// 1. Define your props interface (optional, but cleaner)
+interface PageProps {
+  params: Promise<{ level: string }>;
+}
 
-const Home: FC = () => {
+// 2. Write the async arrow function without 'FC'
+const Home = ({ params }: PageProps) => {
   const router = useRouter();
   const [time, setTime] = useState(0);
   const [board, setBoard] = useState<Board>(createBoard());
@@ -22,7 +26,10 @@ const Home: FC = () => {
   const [gameOver, setGameOver] = useState(false);
   const [capturedRed, setCapturedRed] = useState<Piece[]>([]);
   const [capturedBlack, setCapturedBlack] = useState<Piece[]>([]);
-  const isExpert = LEVEL === "expert";
+
+  const { level } = use(params);
+
+  const isExpert = level === "expert";
 
   useEffect(() => {
     if (gameOver) return;
@@ -56,7 +63,7 @@ const Home: FC = () => {
       const humanWon = blackLost;
       setGameOver(true);
       notifyAIResult(!humanWon);
-      setTimeout(() => router.push(`/level/${LEVEL}/result?result=${humanWon ? "win" : "lose"}`), 800);
+      setTimeout(() => router.push(`/level/${level}/result?result=${humanWon ? "win" : "lose"}`), 800);
       return true;
     }
     return false;
@@ -67,7 +74,7 @@ const Home: FC = () => {
     try {
       const playerMove = `${from[0]}${from[1]}${to[0]}${to[1]}`;
       const query = boardToQuery(boardAfterHuman);
-      const res = await fetch(`${process.env.NEXT_PUBLIC_AI_URL}/ai/turn/${LEVEL}/${playerMove}?${query}`);
+      const res = await fetch(`${process.env.NEXT_PUBLIC_AI_URL}/ai/turn/${level}/${playerMove}?${query}`);
       if (!res.ok) throw new Error(`AI ${res.status}`);
       const data = await res.json();
       const newBoard = numberBoardToBoard(data.board, boardAfterHuman);
@@ -132,6 +139,7 @@ const Home: FC = () => {
   return (
     <div style={s.page}>
       <div style={s.container}>
+        <div className="text-white">ระดับ AI : {level}</div>
 
         {/* ช่องเก็บหมากดำ (บน) */}
         <CapturedBar pieces={capturedBlack} color="black" />

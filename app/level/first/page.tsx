@@ -1,16 +1,20 @@
 "use client"
 
-import { FC, useState } from "react"
+import { FC, useState, use } from "react"
 import Image from "next/image"
 import { useRouter } from "next/navigation"
 
 type Player = "red" | "white"
 
-const WhoFirstPage: FC = () => {
-  const router = useRouter()
+interface PageProps {
+  params: Promise<{ level: string }>;
+}
 
-  // fix เป็น normal ตรง ๆ
-  const level = "normal"
+const WhoFirstPage = ({ params }: PageProps) => {
+
+  const { level } = use(params);
+
+  const router = useRouter()
 
   const [selected, setSelected] = useState<Player | null>(null)
 
@@ -18,7 +22,7 @@ const WhoFirstPage: FC = () => {
     setSelected(value)
     console.log("เลือก:", value)
 
-    // ✅ path ถูกต้อง
+    // router.push(`/level/easy?player=${value}`)
     router.push(`/level/${level}?player=${value}`)
   }
 
@@ -42,9 +46,11 @@ const WhoFirstPage: FC = () => {
         </div>
       </div>
       
+
       <div className="panel">
 
-        <div className="titleText">เลือกเล่น</div>
+        <div className="titleText">ลำดับการเล่น</div>
+
 
         {/* ปุ่มแดง */}
         <button

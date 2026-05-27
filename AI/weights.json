@@ -1,9 +1,9 @@
 {
-  "piece_value": 28.5,
-  "king_value": 47.5,
-  "advance": 4.75,
-  "center_col": 2.85,
-  "mobility": 2.85,
-  "edge_penalty": -0.10500000000000001,
-  "capture_bonus": 19.0
+  "piece_value": 3.09,
+  "king_value": 5.15,
+  "advance": 0.39765730483801315,
+  "center_col": 0.19952421735768427,
+  "mobility": 0.10450793930195812,
+  "edge_penalty": -2.6189347703085213,
+  "capture_bonus": 1.256465652422694
 }
