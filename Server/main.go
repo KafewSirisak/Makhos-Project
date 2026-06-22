@@ -4,12 +4,16 @@ import (
 	"encoding/base64"
 	"io"
 	"strings"
+	"math"
+	"os"
+	"log"
 
 	"github.com/KafewSirisak/Makhos-Project/Server/database"
 	"github.com/gofiber/fiber/v3"
 	"github.com/gofiber/fiber/v3/middleware/cors"
 	"github.com/gofiber/fiber/v3/middleware/static"
 	"github.com/golang-jwt/jwt/v5"
+	"github.com/joho/godotenv"
 	"golang.org/x/crypto/bcrypt"
 )
 
@@ -31,20 +35,39 @@ func getUserIDFromToken(c fiber.Ctx) (uint, error) {
 	return uint(claims["user_id"].(float64)), nil
 }
 
+// ── Elo Calculation Helper ────────────────────────────────────────────────────
+
+func calculateELO(playerElo, opponentElo int, won bool) int {
+	k := 32.0
+	expected := 1.0 / (1.0 + math.Pow(10, float64(opponentElo-playerElo)/400.0))
+	result := 0.0
+	if won {
+		result = 1.0
+	}
+	newElo := float64(playerElo) + k*(result-expected)
+	return int(math.Round(newElo))
+}
+
+// ── Main ──────────────────────────────────────────────────────────────────────
+
 func main() {
 	app := fiber.New(fiber.Config{
 		BodyLimit: 10 * 1024 * 1024, // 10MB สำหรับรูปภาพ
 	})
 
+	if err := godotenv.Load(); err != nil {
+		log.Println("No .env file found or cannot load .env")
+	}
+
 	app.Use(cors.New(cors.Config{
-		AllowOrigins: []string{"http://localhost:3000"},
+		AllowOrigins: []string{"https://makhosb.wattanapong.com"},
 		AllowHeaders: []string{"Origin, Content-Type, Accept, Authorization"},
 	}))
 
 	app.Use("/app", static.New("./app"))
 
 	database.ConnectDB()
-	database.DB.AutoMigrate(&database.User{}, &database.GameResult{})
+	database.DB.AutoMigrate(&database.User{}, &database.GameResult{}, &database.Feedback{})
 
 	// ── Auth ──────────────────────────────────────────────────────────────────
 
@@ -156,21 +179,88 @@ func main() {
 		return c.JSON(entries)
 	})
 
+	// ── Game Result ───────────────────────────────────────────────────────────
+
 	app.Post("/game/result", func(c fiber.Ctx) error {
 		type Body struct {
-			UserID   uint   `json:"userId"`
-			UserName string `json:"userName"`
-			Won      bool   `json:"won"`
-			Score    int    `json:"score"`
+			UserID     uint `json:"userId"`
+			OpponentID uint `json:"opponentId"` // 0 = AI
+			Won        bool `json:"won"`
 		}
 		var b Body
 		if err := c.Bind().Body(&b); err != nil {
 			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "ข้อมูลไม่ถูกต้อง"})
 		}
-		if err := database.SaveGameResult(b.UserID, b.UserName, b.Won, b.Score); err != nil {
-			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "บันทึกไม่ได้"})
+
+		var player database.User
+		if err := database.DB.First(&player, b.UserID).Error; err != nil {
+			return c.Status(404).JSON(fiber.Map{"error": "ไม่พบ user"})
 		}
-		return c.Status(fiber.StatusCreated).JSON(fiber.Map{"message": "บันทึกสำเร็จ"})
+
+		// ถ้า OpponentID = 0 ให้ใช้ ELO ของ AI (fixed 1200)
+		// ถ้ามี OpponentID จริงให้ดึงจาก DB
+		const aiElo = 1200
+		opponentElo := aiElo
+		if b.OpponentID != 0 {
+			var opponent database.User
+			if err := database.DB.First(&opponent, b.OpponentID).Error; err == nil {
+				opponentElo = opponent.EloScore
+			}
+		}
+
+		// คำนวณ ELO
+		oldElo := player.EloScore
+		newElo := calculateELO(player.EloScore, opponentElo, b.Won)
+		delta := newElo - oldElo
+
+		// อัพเดท ELO ลง DB
+		database.DB.Model(&player).Update("elo_score", newElo)
+
+		// บันทึก match history
+		database.DB.Create(&database.GameResult{
+			UserID:     b.UserID,
+			OpponentID: b.OpponentID,
+			Won:        b.Won,
+			EloDelta:   delta,
+		})
+
+		return c.JSON(fiber.Map{
+			"message": "บันทึกสำเร็จ",
+			"oldElo":  oldElo,
+			"newElo":  newElo,
+			"delta":   delta,
+		})
+	})
+
+	// ── Feedback ──────────────────────────────────────────────────────────────
+
+	app.Post("/feedback", func(c fiber.Ctx) error {
+		type FeedbackRequest struct {
+			UserID  uint   `json:"userId"`
+			Message string `json:"message"`
+		}
+
+		var req FeedbackRequest
+		if err := c.Bind().Body(&req); err != nil {
+			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+				"error": "ข้อมูลไม่ถูกต้อง",
+			})
+		}
+
+		feedback := database.Feedback{
+			UserID:  req.UserID,
+			Message: req.Message,
+		}
+
+		if err := database.DB.Create(&feedback).Error; err != nil {
+			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+				"error": "ไม่สามารถบันทึก Feedback ได้",
+			})
+		}
+
+		return c.Status(fiber.StatusCreated).JSON(fiber.Map{
+			"message": "ส่ง Feedback สำเร็จ ขอบคุณสำหรับคำแนะนำ",
+		})
 	})
 
 	// ── Multiplayer ───────────────────────────────────────────────────────────
@@ -181,5 +271,5 @@ func main() {
 
 	app.Get("/ws/game", HandleGameWS)
 
-	app.Listen(":8000")
+	app.Listen(":" + os.Getenv("PORT"))
 }

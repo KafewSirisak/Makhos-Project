@@ -96,8 +96,8 @@ func SocialSync(c fiber.Ctx) error {
 		provider = "google"
 	case strings.HasPrefix(input.Sub, "facebook"):
 		provider = "facebook"
-	case strings.HasPrefix(input.Sub, "github"):
-		provider = "github"
+	case strings.HasPrefix(input.Sub, "line"):
+		provider = "line"
 	}
  
 	user, err := SyncSocialUser(input.Sub, input.Email, input.Name, provider)

@@ -36,7 +36,7 @@ const Home: FC = () => {
   const notifyAIResult = async (aiWon: boolean) => {
     if (!isExpert) return;
     try {
-      await fetch("http://localhost:3001/ai/learn", {
+      await fetch(process.env.NEXT_PUBLIC_AI_URL + "/ai/learn", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ result: aiWon ? "win" : "lose" }),
@@ -67,7 +67,7 @@ const Home: FC = () => {
     try {
       const playerMove = `${from[0]}${from[1]}${to[0]}${to[1]}`;
       const query = boardToQuery(boardAfterHuman);
-      const res = await fetch(`http://localhost:3001/ai/turn/${LEVEL}/${playerMove}?${query}`);
+      const res = await fetch(`${process.env.NEXT_PUBLIC_AI_URL}/ai/turn/${LEVEL}/${playerMove}?${query}`);
       if (!res.ok) throw new Error(`AI ${res.status}`);
       const data = await res.json();
       const newBoard = numberBoardToBoard(data.board, boardAfterHuman);
