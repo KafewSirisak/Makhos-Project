@@ -19,7 +19,7 @@ func ConnectDB() {
 		log.Fatal("Error loading .env file")
 	}
 	dsn := "host=localhost user=" + os.Getenv("DB_USER") + " password=" + os.Getenv("DB_PASSWORD")
-	
+
 	var err error
 	DB, err = gorm.Open(postgres.Open(dsn), &gorm.Config{})
 	if err != nil {
@@ -31,23 +31,23 @@ func ConnectDB() {
 // ── Models ────────────────────────────────────────────────────────────────────
 
 type User struct {
-    ID       uint   `gorm:"primaryKey;autoIncrement"`
-    Name     string
-    Email    string `gorm:"unique"`
-    Password string
-    Sub      string `gorm:"uniqueIndex;default:null"`
-    Provider string
-    Avatar   string
-    EloScore int    `gorm:"default:1000"` // ← เพิ่มอันนี้
+	ID       uint `gorm:"primaryKey;autoIncrement"`
+	Name     string
+	Email    string `gorm:"unique"`
+	Password string
+	Sub      string `gorm:"uniqueIndex;default:null"`
+	Provider string
+	Avatar   string
+	EloScore int `gorm:"default:1000"` // ← เพิ่มอันนี้
 }
 
 type GameResult struct {
-	ID        uint `gorm:"primaryKey;autoIncrement"`
-	UserID    uint `gorm:"index"`
-	User      User `gorm:"foreignKey:UserID"`
-	Won       bool
-	Score     int
-	CreatedAt time.Time
+	ID         uint `gorm:"primaryKey;autoIncrement"`
+	UserID     uint `gorm:"index"`
+	User       User `gorm:"foreignKey:UserID"`
+	Won        bool
+	Score      int
+	CreatedAt  time.Time
 	EloDelta   int  `json:"eloDelta"`
 	OpponentID uint `json:"opponentId"`
 }
@@ -89,20 +89,20 @@ func UpdateUserAvatar(userID uint, avatar string) error {
 // ── Stats ─────────────────────────────────────────────────────────────────────
 
 type UserStats struct {
-	TotalGames  int     `json:"totalGames"`
-	Wins        int     `json:"wins"`
-	Losses      int     `json:"losses"`
-	WinRate     string  `json:"winRate"`
-	TotalScore  int     `json:"totalScore"`
-	Current     int     `json:"current"`
-	History     int     `json:"history"`
-	Best        int     `json:"best"`
+	TotalGames int    `json:"totalGames"`
+	Wins       int    `json:"wins"`
+	Losses     int    `json:"losses"`
+	WinRate    string `json:"winRate"`
+	TotalScore int    `json:"totalScore"`
+	Current    int    `json:"current"`
+	History    int    `json:"history"`
+	Best       int    `json:"best"`
 }
 
 type MatchHistoryItem struct {
-	ID    uint  `json:"ID"`
-	Won   bool  `json:"Won"`
-	Score int   `json:"Score"`
+	ID    uint `json:"ID"`
+	Won   bool `json:"Won"`
+	Score int  `json:"Score"`
 }
 
 func GetUserStats(userID uint) (UserStats, []MatchHistoryItem, error) {
@@ -114,7 +114,11 @@ func GetUserStats(userID uint) (UserStats, []MatchHistoryItem, error) {
 	var wins, losses, totalScore int
 	history := make([]MatchHistoryItem, 0, len(results))
 	for _, r := range results {
-		if r.Won { wins++ } else { losses++ }
+		if r.Won {
+			wins++
+		} else {
+			losses++
+		}
 		totalScore += r.Score
 		history = append(history, MatchHistoryItem{ID: r.ID, Won: r.Won, Score: r.Score})
 	}
@@ -134,7 +138,9 @@ func GetUserStats(userID uint) (UserStats, []MatchHistoryItem, error) {
 			break
 		}
 	}
-	if rank == 0 { rank = 1 }
+	if rank == 0 {
+		rank = 1
+	}
 
 	stats := UserStats{
 		TotalGames: total,

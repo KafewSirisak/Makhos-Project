@@ -5,6 +5,8 @@ import Image from "next/image"
 import { FC, useEffect, useState } from "react"
 import styles from "./page.module.css"
 
+const BACKEND_URL = process.env.NEXT_PUBLIC_BACKEND_URL
+
 interface LeaderboardEntry {
   userId: number
   userName: string
@@ -17,12 +19,13 @@ interface User {
   name: string
   id: string
   score: number
+  avatar: string
 }
 
 const Lobby: FC = () => {
   const router = useRouter()
   const [isLoggedIn, setIsLoggedIn] = useState<boolean>(false)
-  const [user, setUser] = useState<User>({ name: "Guest", id: "", score: 0 })
+  const [user, setUser] = useState<User>({ name: "Guest", id: "", score: 0, avatar: "/profile.avif" })
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([])
 
   useEffect(() => {
@@ -40,7 +43,8 @@ const Lobby: FC = () => {
       return
     }
 
-    fetch(`${process.env.NEXT_PUBLIC_BACKEND_URL}/me`, {
+    // ✅ ดึงข้อมูลล่าสุดทุกครั้งที่เข้าหน้านี้ (ไม่ใช้ของเก่าจาก localStorage)
+    fetch(`${BACKEND_URL}/me`, {
       headers: { Authorization: `Bearer ${token}` },
     })
       .then(res => {
@@ -49,14 +53,19 @@ const Lobby: FC = () => {
       })
       .then(data => {
         setIsLoggedIn(true)
-        setUser({ name: data.name, id: String(data.id), score: 0 })
+        setUser({
+          name: data.name,
+          id: String(data.id),
+          score: 0,
+          avatar: data.avatar || "/profile.avif",
+        })
         localStorage.setItem("userName", data.name)
         localStorage.setItem("userId", String(data.id))
       })
       .catch(() => setIsLoggedIn(false))
 
     // ดึง leaderboard
-    fetch(`${process.env.NEXT_PUBLIC_BACKEND_URL}/leaderboard`)
+    fetch(`${BACKEND_URL}/leaderboard`)
       .then(r => r.json())
       .then((data: LeaderboardEntry[]) => {
         const sorted = [...data].sort((a, b) => b.totalScore - a.totalScore)
@@ -73,7 +82,6 @@ const Lobby: FC = () => {
     localStorage.removeItem("userId")
     router.push("/login")
   }
-  
 
   const players = leaderboard.length > 0
     ? leaderboard.map(e => ({ name: e.userName, score: e.totalScore }))
@@ -94,12 +102,13 @@ const Lobby: FC = () => {
           onClick={() => isLoggedIn && goTo("/profile")}
           style={{ cursor: isLoggedIn ? "pointer" : "default" }}
         >
-          <Image
-            src="/profile.avif"
+          <img
+            src={isLoggedIn ? user.avatar : "/profile.avif"}
             className={styles.avatar}
             width={60}
             height={60}
             alt="avatar"
+            style={{ borderRadius: "50%", objectFit: "cover" }}
           />
           <div className={styles.info}>
             <div className={styles.name}>{isLoggedIn ? user.name : "Guest"}</div>
@@ -184,6 +193,15 @@ const Lobby: FC = () => {
           >
             <Image src="/btn.jpg" fill alt="เล่น vs AI" style={{ objectFit: "cover" }} />
             <span>เล่น vs AI</span>
+          </div>
+
+          {/* ✅ ปุ่มใหม่: หมากกล — แสดงทั้งล็อกอินและไม่ล็อกอิน */}
+          <div
+            className={isLoggedIn ? styles.imgBtnlo : styles.imgBtn}
+            onClick={() => goTo("/puzzle")}
+          >
+            <Image src="/btn.jpg" fill alt="หมากกล" style={{ objectFit: "cover" }} />
+            <span>หมากกล</span>
           </div>
         </div>
 
