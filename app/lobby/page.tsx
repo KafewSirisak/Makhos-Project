@@ -211,7 +211,7 @@ const Lobby: FC = () => {
       <div className={styles.bottomMenu}>
 
         <div className={styles.imgBtnsmall} onClick={() => goTo("/notify")}>
-          <Image src="/smallbtn.png" fill alt="notify" style={{ objectFit: "fill" }} />
+          <Image src="/smallbtnw.png" fill alt="notify" style={{ objectFit: "fill" }} />
           <div className={styles.iconGroup}>
             <Image src="/bell.png" width={24} height={24} alt="bell" />
             <span>แจ้งระบบ</span>
@@ -219,7 +219,7 @@ const Lobby: FC = () => {
         </div>
 
         <div className={styles.imgBtnsmall} onClick={() => goTo("/setting")}>
-          <Image src="/smallbtn.png" fill alt="setting" style={{ objectFit: "fill" }} />
+          <Image src="/smallbtnw.png" fill alt="setting" style={{ objectFit: "fill" }} />
           <div className={styles.iconGroup}>
             <Image src="/setting.png" width={24} height={24} alt="setting" />
             <span>ตั้งค่า</span>
