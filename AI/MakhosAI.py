@@ -34,12 +34,15 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from typing import Optional
 import copy, json, os, random
+from dotenv import load_dotenv
+
+load_dotenv()
 
 app = FastAPI(title="MakhosAI", version="8.0.0")
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000"],
+    allow_origins=["http://localhost:3000",os.getenv("ALLOW_URL")],
     allow_methods=["GET", "POST"],
     allow_headers=["*"],
 )
