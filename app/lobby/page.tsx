@@ -211,7 +211,7 @@ const Lobby: FC = () => {
       <div className={styles.bottomMenu}>
 
         <div className={styles.imgBtnsmall} onClick={() => goTo("/notify")}>
-          <Image src="/smallbtnw.png" fill alt="notify" style={{ objectFit: "fill" }} />
+          <Image src="/smallbtnw .png" fill alt="notify" style={{ objectFit: "fill" }} />
           <div className={styles.iconGroup}>
             <Image src="/bell.png" width={24} height={24} alt="bell" />
             <span>แจ้งระบบ</span>
