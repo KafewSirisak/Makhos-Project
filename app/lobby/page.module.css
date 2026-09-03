@@ -244,29 +244,35 @@
 /* ===== แถวล่าง ===== */
 .bottomMenu {
   display: flex;
-  gap: 0px;
+  gap: 30px;
   justify-content: flex-end;
-  padding-right: 80px;
+  padding-right: 90px;
   padding-bottom: -20px;      /* เพิ่ม padding-bottom */
 }
 
 .imgBtnsmall {
   position: relative;
-  width: 250px;           
-  height: 170px;          
+  width: 180px;
+  height: 120px;
   cursor: pointer;
   border-radius: 12px;
-  overflow: hidden;
-  transition: transform 0.2s;
-  background: transparent;
+  background-size: 100% 100%;  
+  background-repeat: no-repeat;
+  background-color: transparent;
   border: none;
-  padding: 0;
-  box-shadow: none;
   outline: none;
+  box-shadow: none;
+  padding: 0;
+  margin: 0;
   -webkit-appearance: none;
   appearance: none;
+  font: inherit;
+  transition: transform 0.2s;
 }
 
+.imgBtnsmall:hover { transform: scale(1.07); }
+.imgBtnsmall:active { transform: scale(0.96); }
+.imgBtnsmall:focus { outline: none; }        /* กัน focus ring สีฟ้าตอนคลิก/tab */
 .imgBtnsmall:hover { transform: scale(1.07); }
 .imgBtnsmall:active { transform: scale(0.96); }
 
