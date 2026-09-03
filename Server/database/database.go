@@ -15,17 +15,38 @@ import (
 var DB *gorm.DB
 
 func ConnectDB() {
-	if err := godotenv.Load(); err != nil {
-		log.Fatal("Error loading .env file")
-	}
-	dsn := "host=localhost user=" + os.Getenv("DB_USER") + " password=" + os.Getenv("DB_PASSWORD")
+    if err := godotenv.Load(); err != nil {
+        log.Fatal("Error loading .env file")
+    }
 
-	var err error
-	DB, err = gorm.Open(postgres.Open(dsn), &gorm.Config{})
-	if err != nil {
-		log.Fatal("Cannot Connect Database:", err)
-	}
-	fmt.Println("Database Connected Complete!")
+    dbHost := os.Getenv("DB_HOST")
+    if dbHost == "" {
+        dbHost = "localhost"
+    }
+    dbPort := os.Getenv("DB_PORT")
+    if dbPort == "" {
+        dbPort = "5432"
+    }
+    dbName := os.Getenv("DB_NAME")
+    if dbName == "" {
+        dbName = "makhos"
+    }
+
+    dsn := fmt.Sprintf(
+        "host=%s user=%s password=%s dbname=%s port=%s sslmode=disable",
+        dbHost,
+        os.Getenv("DB_USER"),
+        os.Getenv("DB_PASSWORD"),
+        dbName,
+        dbPort,
+    )
+
+    var err error
+    DB, err = gorm.Open(postgres.Open(dsn), &gorm.Config{})
+    if err != nil {
+        log.Fatal("Cannot Connect Database:", err)
+    }
+    fmt.Println("Database Connected Complete!")
 }
 
 // ── Models ────────────────────────────────────────────────────────────────────
@@ -62,8 +83,9 @@ type LeaderboardEntry struct {
 
 type Feedback struct {
 	ID        uint   `gorm:"primaryKey;autoIncrement"`
-	UserID    uint   `gorm:"index"` // เก็บ ID ผู้ใช้ที่ส่ง (ถ้ามี)
+	UserID    uint   `gorm:"index"` // เก็บ ID ผู้ใช้ที่ส่ง (ถ้ามี, 0 = guest)
 	Message   string `gorm:"type:text"`
+	ImagePath string `gorm:"type:text" json:"imagePath"` // base64 data URL ของรูปที่แนบ (ถ้ามี)
 	CreatedAt time.Time
 }
 

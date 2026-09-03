@@ -13,18 +13,22 @@ const PlayOnlinePage: FC = () => {
   const [error, setError] = useState("");
   const [online, setOnline] = useState(0);
   const [userName, setUserName] = useState("Player");
+  const [avatar, setAvatar] = useState("/profile.avif");
 
   useEffect(() => {
     const token = localStorage.getItem("token")
     if (token) {
-      fetch("http://localhost:8000/me", {
+      fetch(`${process.env.NEXT_PUBLIC_BACKEND_URL}/me`, {
         headers: { Authorization: `Bearer ${token}` },
       })
-        .then(r => r.json())
-        .then(d => { if (d.name) setUserName(d.name) })
-        .catch(() => {})
+        .then(r => r.ok ? r.json() : Promise.reject())
+        .then(d => {
+          if (d.name) setUserName(d.name)
+          if (d.avatar) setAvatar(d.avatar)
+        })
+        .catch((err) => console.error("Failed to load user:", err))
     }
-    fetch("http://localhost:8000/multiplayer/status")
+    fetch(`${process.env.NEXT_PUBLIC_BACKEND_URL}/multiplayer/status`)
       .then(r => r.json())
       .then(d => setOnline(d.online))
       .catch(() => {})
@@ -35,8 +39,9 @@ const PlayOnlinePage: FC = () => {
     setJoining(true);
     setError("");
 
+    const wsUrl = (process.env.NEXT_PUBLIC_BACKEND_URL || "").replace(/^http/, "ws");
     const socket = new WebSocket(
-      `ws://localhost:8000/ws/game?name=${encodeURIComponent(userName)}`
+      `${wsUrl}/ws/game?name=${encodeURIComponent(userName)}`
     );
     ws.current = socket;
 
@@ -85,7 +90,7 @@ const PlayOnlinePage: FC = () => {
 
       <div className={styles.content}>
         <div className={styles.profileCard}>
-          <Image src="/profile.avif" width={120} height={120} alt="avatar" className={styles.avatar} />
+          <img src={avatar} width={120} height={120} alt="avatar" className={styles.avatar} style={{ borderRadius: "50%", objectFit: "cover" }} />
           <div className={styles.profileInfo}>
             <span className={styles.profileName}>{userName}</span>
           </div>

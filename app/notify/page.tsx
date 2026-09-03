@@ -10,12 +10,44 @@ const NotifyPage: FC = () => {
   const [message, setMessage] = useState<string>("");
   const [submitted, setSubmitted] = useState<boolean>(false);
   const [imageFile, setImageFile] = useState<File | null>(null);
+  const [sending, setSending] = useState<boolean>(false);
+  const [errorMsg, setErrorMsg] = useState<string>("");
 
-  const handleSubmit = (): void => {
-    if (!message.trim()) return;
-    setSubmitted(true);
-    setMessage("");
-    setImageFile(null);
+  const handleSubmit = async (): Promise<void> => {
+    if (!message.trim() || sending) return;
+    setSending(true);
+    setErrorMsg("");
+
+    try {
+      const formData = new FormData();
+      formData.append("message", message.trim());
+      if (imageFile) formData.append("image", imageFile);
+
+      const token = localStorage.getItem("token");
+      const headers: HeadersInit = {};
+      if (token) headers.Authorization = `Bearer ${token}`;
+
+      const res = await fetch(`${process.env.NEXT_PUBLIC_BACKEND_URL}/feedback`, {
+        method: "POST",
+        headers,
+        body: formData,
+      });
+
+      const data = await res.json();
+
+      if (res.ok) {
+        setSubmitted(true);
+        setMessage("");
+        setImageFile(null);
+      } else {
+        setErrorMsg(data.error || "ส่ง Feedback ไม่สำเร็จ");
+      }
+    } catch (err) {
+      console.error("Feedback submit failed:", err);
+      setErrorMsg("ไม่สามารถเชื่อมต่อกับ Server ได้");
+    } finally {
+      setSending(false);
+    }
   };
 
   const handleImageChange = (e: ChangeEvent<HTMLInputElement>): void => {
@@ -75,14 +107,19 @@ const NotifyPage: FC = () => {
         </label>
 
         {/* Submit */}
-        <button className={styles.submitBtn} onClick={handleSubmit}>
-          submit
+        <button className={styles.submitBtn} onClick={handleSubmit} disabled={sending}>
+          {sending ? "กำลังส่ง..." : "submit"}
         </button>
+
+        {/* Error message */}
+        {errorMsg && (
+          <p style={{ color: "#ff6b6b", marginTop: 8 }}>{errorMsg}</p>
+        )}
 
         {/* Thank you message */}
         {submitted && (
           <p className={styles.thankYou}>
-            "Thank you for your feedback. Your comments are extremely valuable to our website."
+            Thank you for your feedback. Your comments are extremely valuable to our website.
           </p>
         )}
       </div>

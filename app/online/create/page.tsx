@@ -14,17 +14,21 @@ const CreateRoomPage: FC = () => {
   const [opponent, setOpponent] = useState<string | null>(null);
   const [status, setStatus] = useState<"connecting" | "waiting" | "ready">("connecting");
   const [userName, setUserName] = useState("Player");
+  const [avatar, setAvatar] = useState("/profile.avif");
 
   // ดึงชื่อ user
   useEffect(() => {
     const token = localStorage.getItem("token")
     if (token) {
-      fetch("http://localhost:8000/me", {
+      fetch(`${process.env.NEXT_PUBLIC_BACKEND_URL}/me`, {
         headers: { Authorization: `Bearer ${token}` },
       })
-        .then(r => r.json())
-        .then(d => { if (d.name) setUserName(d.name) })
-        .catch(() => {})
+        .then(r => r.ok ? r.json() : Promise.reject())
+        .then(d => {
+          if (d.name) setUserName(d.name)
+          if (d.avatar) setAvatar(d.avatar)
+        })
+        .catch((err) => console.error("Failed to load user:", err))
     }
   }, [])
 
@@ -38,8 +42,9 @@ const CreateRoomPage: FC = () => {
   useEffect(() => {
     if (!userName || userName === "Player") return;
 
+    const wsUrl = (process.env.NEXT_PUBLIC_BACKEND_URL || "").replace(/^http/, "ws");
     const socket = new WebSocket(
-      `ws://localhost:8000/ws/game?name=${encodeURIComponent(userName)}`
+      `${wsUrl}/ws/game?name=${encodeURIComponent(userName)}`
     );
     ws.current = socket;
 
@@ -106,7 +111,7 @@ const CreateRoomPage: FC = () => {
 
       <div className={styles.vsLayout}>
         <div className={styles.playerCard}>
-          <Image src="/profile.avif" width={100} height={100} alt="avatar" className={styles.avatar} />
+          <img src={avatar} width={100} height={100} alt="avatar" className={styles.avatar} style={{ borderRadius: "50%", objectFit: "cover" }} />
           <span className={styles.playerName}>{userName}</span>
         </div>
 

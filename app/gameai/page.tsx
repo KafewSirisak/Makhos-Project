@@ -2,26 +2,47 @@
 
 import { useRouter } from "next/navigation"
 import Image from "next/image"
-import { FC } from "react"
+import { FC, useEffect, useState } from "react"
 
 const Lobby: FC = () => {
   const router = useRouter()
+  const [userName, setUserName] = useState("ผู้เล่น")
+  const [userId, setUserId] = useState("-")
+  const [avatar, setAvatar] = useState("/profile.avif")
+
+  useEffect(() => {
+    const token = localStorage.getItem("token")
+    if (!token) return
+
+    fetch(`${process.env.NEXT_PUBLIC_BACKEND_URL}/me`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+      .then(r => r.ok ? r.json() : Promise.reject(new Error(`/me returned ${r.status}`)))
+      .then(data => {
+        setUserName(data.name || "ผู้เล่น")
+        setUserId(String(data.id ?? "-"))
+        if (data.avatar) setAvatar(data.avatar)
+      })
+      .catch((err) => console.error("Failed to load profile:", err))
+  }, [])
 
   return (
     <div className="gamePage">
 
       {/* โปรไฟล์ */}
       <div className="profileg">
-        <Image
-          src="/profile.avif"
+        {/* ใช้ img ธรรมดาเพราะ avatar อาจเป็น base64 data URL */}
+        <img
+          src={avatar}
           className="avatar"
           width={200}
           height={200}
           alt="avatar"
+          style={{ borderRadius: "50%", objectFit: "cover" }}
         />
         <div className="info">
-          <div className="name">Haowplee</div>
-          <div className="id">12345678</div>
+          <div className="name">{userName}</div>
+          <div className="id">ID : {userId}</div>
         </div>
       </div>
 
