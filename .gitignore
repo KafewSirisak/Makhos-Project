@@ -46,3 +46,9 @@ __pycache__/
 *.py[cod]
 *.pyo
 *.pyd
+
+# go build output
+/Server/Server
+
+# user-uploaded content (should not be committed)
+/Server/app/uploads/
