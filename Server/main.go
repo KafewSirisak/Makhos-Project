@@ -60,7 +60,10 @@ func main() {
 	}
 
 	app.Use(cors.New(cors.Config{
-		AllowOrigins: []string{"https://makhosb.wattanapong.com"},
+		AllowOrigins: []string{
+			"https://makhosb.wattanapong.com",
+			"http://localhost:3000",
+		},
 		AllowHeaders: []string{"Origin, Content-Type, Accept, Authorization"},
 	}))
 
@@ -235,21 +238,43 @@ func main() {
 	// ── Feedback ──────────────────────────────────────────────────────────────
 
 	app.Post("/feedback", func(c fiber.Ctx) error {
-		type FeedbackRequest struct {
-			UserID  uint   `json:"userId"`
-			Message string `json:"message"`
-		}
-
-		var req FeedbackRequest
-		if err := c.Bind().Body(&req); err != nil {
+		message := c.FormValue("message")
+		if strings.TrimSpace(message) == "" {
 			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-				"error": "ข้อมูลไม่ถูกต้อง",
+				"error": "กรุณากรอกข้อความ",
 			})
 		}
 
+		// userId ไม่บังคับ — ถ้ามี token แนบมาก็ผูก feedback กับ user นั้น ถ้าไม่มีก็ส่งแบบ guest ได้ (userId = 0)
+		var userID uint
+		if id, err := getUserIDFromToken(c); err == nil {
+			userID = id
+		}
+
+		imagePath := ""
+		if file, err := c.FormFile("image"); err == nil {
+			f, err := file.Open()
+			if err != nil {
+				return c.Status(500).JSON(fiber.Map{"error": "อ่านไฟล์ไม่ได้"})
+			}
+			defer f.Close()
+
+			data, err := io.ReadAll(f)
+			if err != nil {
+				return c.Status(500).JSON(fiber.Map{"error": "อ่านข้อมูลรูปไม่ได้"})
+			}
+
+			mimeType := file.Header.Get("Content-Type")
+			if mimeType == "" {
+				mimeType = "image/jpeg"
+			}
+			imagePath = "data:" + mimeType + ";base64," + base64.StdEncoding.EncodeToString(data)
+		}
+
 		feedback := database.Feedback{
-			UserID:  req.UserID,
-			Message: req.Message,
+			UserID:    userID,
+			Message:   message,
+			ImagePath: imagePath,
 		}
 
 		if err := database.DB.Create(&feedback).Error; err != nil {
