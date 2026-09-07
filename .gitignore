@@ -33,6 +33,8 @@ yarn-error.log*
 
 # env files (can opt-in for committing if needed)
 .env*
+# ...but .env.example ต้อง commit ขึ้นไป (เป็น template ไม่มีค่าลับ)
+!.env.example
 
 # vercel
 .vercel
@@ -52,3 +54,8 @@ __pycache__/
 
 # user-uploaded content (should not be committed)
 /Server/app/uploads/
+
+# python virtual environments
+/venv/
+/.venv/
+env/
