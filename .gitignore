@@ -59,3 +59,9 @@ __pycache__/
 /venv/
 /.venv/
 env/
+
+# AI benchmark raw stdout — the results_*.json files beside them are the record
+/AI/bench/*.log
+
+# runtime state written by MakhosAI_v9 (its starting point lives in DEFAULT_WEIGHTS)
+/AI/weights_v9.json

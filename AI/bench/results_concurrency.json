@@ -1,0 +1,38 @@
+{
+  "v8": {
+    "label": "v8",
+    "level": "hard",
+    "clients": 4,
+    "solo_s": 0.449,
+    "concurrent_wall_s": 1.664,
+    "slowest_client_s": 1.662,
+    "fastest_client_s": 0.422,
+    "all_client_s": [
+      0.422,
+      0.835,
+      1.249,
+      1.662
+    ],
+    "serialisation_factor": 3.7,
+    "worst_healthcheck_s": 1.664,
+    "all_ok": true
+  },
+  "v9": {
+    "label": "v9",
+    "level": "hard",
+    "clients": 4,
+    "solo_s": 0.218,
+    "concurrent_wall_s": 0.906,
+    "slowest_client_s": 0.904,
+    "fastest_client_s": 0.674,
+    "all_client_s": [
+      0.674,
+      0.852,
+      0.876,
+      0.904
+    ],
+    "serialisation_factor": 4.16,
+    "worst_healthcheck_s": 0.292,
+    "all_ok": true
+  }
+}

@@ -1,0 +1,278 @@
+{
+  "match": "rl_damage",
+  "A": "default-weights",
+  "B": "live-weights",
+  "A_note": "DEFAULT_WEIGHTS, depth 6",
+  "B_note": "live weights.json from the running site, depth 6",
+  "ply_cap": 200,
+  "no_capture_cap": 60,
+  "opening_plies": 6,
+  "games": [
+    {
+      "n": 1,
+      "seed": 5000,
+      "A_colour": "black",
+      "winner": "draw",
+      "winner_colour": "draw",
+      "plies": 103,
+      "reason": "60 plies with no capture",
+      "wall_s": 13.0
+    },
+    {
+      "n": 2,
+      "seed": 5000,
+      "A_colour": "red",
+      "winner": "A",
+      "winner_colour": "red",
+      "plies": 45,
+      "reason": "black wiped out",
+      "wall_s": 2.6
+    },
+    {
+      "n": 3,
+      "seed": 5001,
+      "A_colour": "black",
+      "winner": "B",
+      "winner_colour": "red",
+      "plies": 47,
+      "reason": "black wiped out",
+      "wall_s": 1.9
+    },
+    {
+      "n": 4,
+      "seed": 5001,
+      "A_colour": "red",
+      "winner": "A",
+      "winner_colour": "red",
+      "plies": 55,
+      "reason": "black wiped out",
+      "wall_s": 4.6
+    },
+    {
+      "n": 5,
+      "seed": 5002,
+      "A_colour": "black",
+      "winner": "A",
+      "winner_colour": "black",
+      "plies": 48,
+      "reason": "red wiped out",
+      "wall_s": 3.9
+    },
+    {
+      "n": 6,
+      "seed": 5002,
+      "A_colour": "red",
+      "winner": "draw",
+      "winner_colour": "draw",
+      "plies": 97,
+      "reason": "60 plies with no capture",
+      "wall_s": 16.3
+    },
+    {
+      "n": 7,
+      "seed": 5003,
+      "A_colour": "black",
+      "winner": "A",
+      "winner_colour": "black",
+      "plies": 60,
+      "reason": "red wiped out",
+      "wall_s": 14.1
+    },
+    {
+      "n": 8,
+      "seed": 5003,
+      "A_colour": "red",
+      "winner": "A",
+      "winner_colour": "red",
+      "plies": 37,
+      "reason": "black wiped out",
+      "wall_s": 3.5
+    },
+    {
+      "n": 9,
+      "seed": 5004,
+      "A_colour": "black",
+      "winner": "draw",
+      "winner_colour": "draw",
+      "plies": 100,
+      "reason": "60 plies with no capture",
+      "wall_s": 17.5
+    },
+    {
+      "n": 10,
+      "seed": 5004,
+      "A_colour": "red",
+      "winner": "A",
+      "winner_colour": "red",
+      "plies": 53,
+      "reason": "black wiped out",
+      "wall_s": 6.7
+    },
+    {
+      "n": 11,
+      "seed": 5005,
+      "A_colour": "black",
+      "winner": "A",
+      "winner_colour": "black",
+      "plies": 30,
+      "reason": "red wiped out",
+      "wall_s": 2.6
+    },
+    {
+      "n": 12,
+      "seed": 5005,
+      "A_colour": "red",
+      "winner": "A",
+      "winner_colour": "red",
+      "plies": 49,
+      "reason": "black wiped out",
+      "wall_s": 4.1
+    },
+    {
+      "n": 13,
+      "seed": 5006,
+      "A_colour": "black",
+      "winner": "A",
+      "winner_colour": "black",
+      "plies": 64,
+      "reason": "red wiped out",
+      "wall_s": 7.5
+    },
+    {
+      "n": 14,
+      "seed": 5006,
+      "A_colour": "red",
+      "winner": "A",
+      "winner_colour": "red",
+      "plies": 43,
+      "reason": "black wiped out",
+      "wall_s": 2.9
+    },
+    {
+      "n": 15,
+      "seed": 5007,
+      "A_colour": "black",
+      "winner": "A",
+      "winner_colour": "black",
+      "plies": 44,
+      "reason": "red wiped out",
+      "wall_s": 4.9
+    },
+    {
+      "n": 16,
+      "seed": 5007,
+      "A_colour": "red",
+      "winner": "draw",
+      "winner_colour": "draw",
+      "plies": 105,
+      "reason": "60 plies with no capture",
+      "wall_s": 13.9
+    },
+    {
+      "n": 17,
+      "seed": 5008,
+      "A_colour": "black",
+      "winner": "A",
+      "winner_colour": "black",
+      "plies": 50,
+      "reason": "red wiped out",
+      "wall_s": 8.3
+    },
+    {
+      "n": 18,
+      "seed": 5008,
+      "A_colour": "red",
+      "winner": "A",
+      "winner_colour": "red",
+      "plies": 35,
+      "reason": "black wiped out",
+      "wall_s": 4.0
+    },
+    {
+      "n": 19,
+      "seed": 5009,
+      "A_colour": "black",
+      "winner": "A",
+      "winner_colour": "black",
+      "plies": 60,
+      "reason": "red wiped out",
+      "wall_s": 11.2
+    },
+    {
+      "n": 20,
+      "seed": 5009,
+      "A_colour": "red",
+      "winner": "A",
+      "winner_colour": "red",
+      "plies": 43,
+      "reason": "black wiped out",
+      "wall_s": 7.4
+    },
+    {
+      "n": 21,
+      "seed": 5010,
+      "A_colour": "black",
+      "winner": "A",
+      "winner_colour": "black",
+      "plies": 40,
+      "reason": "no legal move",
+      "wall_s": 3.9
+    },
+    {
+      "n": 22,
+      "seed": 5010,
+      "A_colour": "red",
+      "winner": "A",
+      "winner_colour": "red",
+      "plies": 39,
+      "reason": "black wiped out",
+      "wall_s": 3.0
+    },
+    {
+      "n": 23,
+      "seed": 5011,
+      "A_colour": "black",
+      "winner": "A",
+      "winner_colour": "black",
+      "plies": 52,
+      "reason": "red wiped out",
+      "wall_s": 3.2
+    },
+    {
+      "n": 24,
+      "seed": 5011,
+      "A_colour": "red",
+      "winner": "A",
+      "winner_colour": "red",
+      "plies": 37,
+      "reason": "black wiped out",
+      "wall_s": 2.6
+    }
+  ],
+  "A_wins": 19,
+  "B_wins": 1,
+  "draws": 4,
+  "A_stats": {
+    "name": "default-weights",
+    "engine": "v9",
+    "note": "DEFAULT_WEIGHTS, depth 6",
+    "depth_setting": 6,
+    "time_budget_ms": null,
+    "moves_played": 674,
+    "avg_time_per_move_s": 0.1061,
+    "max_time_per_move_s": 0.8372,
+    "avg_depth_reached": 4.94
+  },
+  "B_stats": {
+    "name": "live-weights",
+    "engine": "v9",
+    "note": "live weights.json from the running site, depth 6",
+    "depth_setting": 6,
+    "time_budget_ms": null,
+    "moves_played": 666,
+    "avg_time_per_move_s": 0.1189,
+    "max_time_per_move_s": 0.8944,
+    "avg_depth_reached": 5.42
+  },
+  "elapsed_total_s": 163.5
+}

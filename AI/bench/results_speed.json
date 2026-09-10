@@ -1,0 +1,243 @@
+{
+  "latency": {
+    "live": {
+      "easy": {
+        "depth": 3,
+        "n": 12,
+        "v8": {
+          "avg_s": 0.0106,
+          "median_s": 0.0112,
+          "max_s": 0.0175,
+          "min_s": 0.0023
+        },
+        "v9": {
+          "avg_s": 0.003,
+          "median_s": 0.0033,
+          "max_s": 0.005,
+          "min_s": 0.0007
+        },
+        "speedup": 3.53,
+        "v9_avg_nodes": 141
+      },
+      "normal": {
+        "depth": 5,
+        "n": 10,
+        "v8": {
+          "avg_s": 0.1577,
+          "median_s": 0.16,
+          "max_s": 0.3475,
+          "min_s": 0.0138
+        },
+        "v9": {
+          "avg_s": 0.0329,
+          "median_s": 0.0337,
+          "max_s": 0.0684,
+          "min_s": 0.003
+        },
+        "speedup": 4.79,
+        "v9_avg_nodes": 1621
+      },
+      "hard": {
+        "depth": 7,
+        "n": 6,
+        "v8": {
+          "avg_s": 1.734,
+          "median_s": 1.8281,
+          "max_s": 2.6098,
+          "min_s": 0.1854
+        },
+        "v9": {
+          "avg_s": 0.3802,
+          "median_s": 0.3571,
+          "max_s": 0.7738,
+          "min_s": 0.0463
+        },
+        "speedup": 4.56,
+        "v9_avg_nodes": 19160
+      },
+      "expert": {
+        "depth": 9,
+        "n": 3,
+        "v8": {
+          "avg_s": 21.098,
+          "median_s": 20.2484,
+          "max_s": 27.0217,
+          "min_s": 16.024
+        },
+        "v9": {
+          "avg_s": 4.2661,
+          "median_s": 2.5781,
+          "max_s": 7.7637,
+          "min_s": 2.4567
+        },
+        "speedup": 4.95,
+        "v9_avg_nodes": 223540
+      }
+    },
+    "default": {
+      "easy": {
+        "depth": 3,
+        "n": 12,
+        "v8": {
+          "avg_s": 0.0153,
+          "median_s": 0.0179,
+          "max_s": 0.031,
+          "min_s": 0.0021
+        },
+        "v9": {
+          "avg_s": 0.0043,
+          "median_s": 0.0044,
+          "max_s": 0.0071,
+          "min_s": 0.0005
+        },
+        "speedup": 3.56,
+        "v9_avg_nodes": 193
+      },
+      "normal": {
+        "depth": 5,
+        "n": 10,
+        "v8": {
+          "avg_s": 0.2473,
+          "median_s": 0.1956,
+          "max_s": 0.604,
+          "min_s": 0.0154
+        },
+        "v9": {
+          "avg_s": 0.0566,
+          "median_s": 0.0446,
+          "max_s": 0.1332,
+          "min_s": 0.0041
+        },
+        "speedup": 4.37,
+        "v9_avg_nodes": 2659
+      },
+      "hard": {
+        "depth": 7,
+        "n": 6,
+        "v8": {
+          "avg_s": 2.3624,
+          "median_s": 2.511,
+          "max_s": 4.0656,
+          "min_s": 0.2628
+        },
+        "v9": {
+          "avg_s": 0.4742,
+          "median_s": 0.4652,
+          "max_s": 0.917,
+          "min_s": 0.0455
+        },
+        "speedup": 4.98,
+        "v9_avg_nodes": 22537
+      },
+      "expert": {
+        "depth": 9,
+        "n": 3,
+        "v8": {
+          "avg_s": 24.1105,
+          "median_s": 21.2997,
+          "max_s": 30.7909,
+          "min_s": 20.2409
+        },
+        "v9": {
+          "avg_s": 5.1248,
+          "median_s": 4.9266,
+          "max_s": 7.9571,
+          "min_s": 2.4907
+        },
+        "speedup": 4.7,
+        "v9_avg_nodes": 252655
+      }
+    }
+  },
+  "ablation": [
+    {
+      "step": "v8 baseline (all fixes off)",
+      "avg_s": 1.7375,
+      "avg_nodes": 34974,
+      "gain_vs_prev": 1.0,
+      "gain_vs_base": 1.0
+    },
+    {
+      "step": "+ shallow board copy",
+      "avg_s": 1.3186,
+      "avg_nodes": 34974,
+      "gain_vs_prev": 1.32,
+      "gain_vs_base": 1.32
+    },
+    {
+      "step": "+ reuse move generation in eval",
+      "avg_s": 0.8935,
+      "avg_nodes": 34974,
+      "gain_vs_prev": 1.48,
+      "gain_vs_base": 1.94
+    },
+    {
+      "step": "+ carry piece counts down tree",
+      "avg_s": 0.6823,
+      "avg_nodes": 34974,
+      "gain_vs_prev": 1.31,
+      "gain_vs_base": 2.55
+    },
+    {
+      "step": "+ keep alpha across root moves",
+      "avg_s": 0.3863,
+      "avg_nodes": 19330,
+      "gain_vs_prev": 1.77,
+      "gain_vs_base": 4.5
+    },
+    {
+      "step": "+ order moves, captures first",
+      "avg_s": 0.3836,
+      "avg_nodes": 19160,
+      "gain_vs_prev": 1.01,
+      "gain_vs_base": 4.53
+    }
+  ],
+  "time_budget": {
+    "250": {
+      "avg_depth": 6.38,
+      "max_depth": 9,
+      "min_depth": 5,
+      "avg_s": 0.22,
+      "max_s": 0.25,
+      "over_budget_count": 0,
+      "n": 8
+    },
+    "500": {
+      "avg_depth": 7,
+      "max_depth": 10,
+      "min_depth": 5,
+      "avg_s": 0.438,
+      "max_s": 0.5,
+      "over_budget_count": 0,
+      "n": 8
+    },
+    "1000": {
+      "avg_depth": 7.5,
+      "max_depth": 10,
+      "min_depth": 5,
+      "avg_s": 0.876,
+      "max_s": 1.0,
+      "over_budget_count": 0,
+      "n": 8
+    },
+    "2000": {
+      "avg_depth": 8.12,
+      "max_depth": 11,
+      "min_depth": 5,
+      "avg_s": 1.751,
+      "max_s": 2.0,
+      "over_budget_count": 0,
+      "n": 8
+    },
+    "4000": {
+      "avg_depth": 8.75,
+      "max_depth": 12,
+      "min_depth": 5,
+      "avg_s": 3.501,
+      "max_s": 4.0,
+      "over_budget_count": 0,
+      "n": 8
+    }
+  }
+}

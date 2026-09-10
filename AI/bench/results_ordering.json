@@ -1,0 +1,38 @@
+{
+  "500ms_on": {
+    "avg_depth": 6.5,
+    "max_depth": 8,
+    "min_depth": 3,
+    "avg_nodes": 23238
+  },
+  "500ms_off": {
+    "avg_depth": 6.5,
+    "max_depth": 8,
+    "min_depth": 3,
+    "avg_nodes": 23477
+  },
+  "1000ms_on": {
+    "avg_depth": 6.8,
+    "max_depth": 8,
+    "min_depth": 3,
+    "avg_nodes": 47433
+  },
+  "1000ms_off": {
+    "avg_depth": 6.8,
+    "max_depth": 8,
+    "min_depth": 3,
+    "avg_nodes": 46574
+  },
+  "2500ms_on": {
+    "avg_depth": 7.8,
+    "max_depth": 9,
+    "min_depth": 3,
+    "avg_nodes": 117058
+  },
+  "2500ms_off": {
+    "avg_depth": 7.8,
+    "max_depth": 9,
+    "min_depth": 3,
+    "avg_nodes": 116868
+  }
+}

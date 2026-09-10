@@ -1,0 +1,86 @@
+{
+  "n": 120,
+  "depth": 5,
+  "claim_a": {
+    "live_weights": {
+      "same": 120,
+      "different": 0,
+      "v8_total_s": 24.015,
+      "v9_total_s": 5.678,
+      "v8_avg_ms": 200.1,
+      "v9_avg_ms": 47.3,
+      "speedup": 4.23,
+      "examples": []
+    },
+    "default_weights": {
+      "same": 120,
+      "different": 0,
+      "v8_total_s": 29.52,
+      "v9_total_s": 7.236,
+      "v8_avg_ms": 246.0,
+      "v9_avg_ms": 60.3,
+      "speedup": 4.08,
+      "examples": []
+    }
+  },
+  "claim_b": {
+    "scale_0.5": {
+      "same": 120,
+      "different": 0
+    },
+    "scale_1.5": {
+      "same": 118,
+      "different": 2
+    },
+    "scale_3.0": {
+      "same": 118,
+      "different": 2
+    },
+    "one_real_rl_win_step": {
+      "same": 118,
+      "different": 2
+    }
+  },
+  "rl_step": {
+    "before": {
+      "piece_value": 3.09,
+      "king_value": 5.15,
+      "advance": 0.39765730483801315,
+      "center_col": 0.19952421735768427,
+      "mobility": 0.10450793930195812,
+      "edge_penalty": -2.6189347703085213,
+      "capture_bonus": 1.256465652422694
+    },
+    "after_one_win": {
+      "piece_value": 3.1826999999999996,
+      "king_value": 5.3045,
+      "advance": 0.40958702398315355,
+      "center_col": 0.2055099438784148,
+      "mobility": 0.10764317748101686,
+      "edge_penalty": -2.540366727199266,
+      "capture_bonus": 1.2941596219953748
+    },
+    "after_one_loss": {
+      "piece_value": 3.0,
+      "king_value": 5.0,
+      "advance": 0.38572758569287274,
+      "center_col": 0.19353849083695374,
+      "mobility": 0.10137270112289938,
+      "edge_penalty": -2.6975028134177768,
+      "capture_bonus": 1.2187716828500132
+    }
+  },
+  "live_weights": {
+    "piece_value": 3.09,
+    "king_value": 5.15,
+    "advance": 0.39765730483801315,
+    "center_col": 0.19952421735768427,
+    "mobility": 0.10450793930195812,
+    "edge_penalty": -2.6189347703085213,
+    "capture_bonus": 1.256465652422694
+  },
+  "live_weights_degenerate": {
+    "is_degenerate": true,
+    "reason": "6 weights pinned at their lower clamp"
+  }
+}

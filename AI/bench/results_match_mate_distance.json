@@ -1,0 +1,278 @@
+{
+  "match": "mate_distance",
+  "A": "with-mate-distance",
+  "B": "without-mate-distance",
+  "A_note": "v9 full, 500ms",
+  "B_note": "v9 minus mate distance, 500ms",
+  "ply_cap": 200,
+  "no_capture_cap": 60,
+  "opening_plies": 6,
+  "games": [
+    {
+      "n": 1,
+      "seed": 5000,
+      "A_colour": "black",
+      "winner": "B",
+      "winner_colour": "red",
+      "plies": 51,
+      "reason": "black wiped out",
+      "wall_s": 16.1
+    },
+    {
+      "n": 2,
+      "seed": 5000,
+      "A_colour": "red",
+      "winner": "A",
+      "winner_colour": "red",
+      "plies": 51,
+      "reason": "black wiped out",
+      "wall_s": 18.9
+    },
+    {
+      "n": 3,
+      "seed": 5001,
+      "A_colour": "black",
+      "winner": "B",
+      "winner_colour": "red",
+      "plies": 45,
+      "reason": "black wiped out",
+      "wall_s": 16.0
+    },
+    {
+      "n": 4,
+      "seed": 5001,
+      "A_colour": "red",
+      "winner": "A",
+      "winner_colour": "red",
+      "plies": 45,
+      "reason": "black wiped out",
+      "wall_s": 18.5
+    },
+    {
+      "n": 5,
+      "seed": 5002,
+      "A_colour": "black",
+      "winner": "draw",
+      "winner_colour": "draw",
+      "plies": 96,
+      "reason": "60 plies with no capture",
+      "wall_s": 46.9
+    },
+    {
+      "n": 6,
+      "seed": 5002,
+      "A_colour": "red",
+      "winner": "draw",
+      "winner_colour": "draw",
+      "plies": 96,
+      "reason": "60 plies with no capture",
+      "wall_s": 48.9
+    },
+    {
+      "n": 7,
+      "seed": 5003,
+      "A_colour": "black",
+      "winner": "draw",
+      "winner_colour": "draw",
+      "plies": 81,
+      "reason": "60 plies with no capture",
+      "wall_s": 41.0
+    },
+    {
+      "n": 8,
+      "seed": 5003,
+      "A_colour": "red",
+      "winner": "draw",
+      "winner_colour": "draw",
+      "plies": 81,
+      "reason": "60 plies with no capture",
+      "wall_s": 41.1
+    },
+    {
+      "n": 9,
+      "seed": 5004,
+      "A_colour": "black",
+      "winner": "draw",
+      "winner_colour": "draw",
+      "plies": 101,
+      "reason": "60 plies with no capture",
+      "wall_s": 49.6
+    },
+    {
+      "n": 10,
+      "seed": 5004,
+      "A_colour": "red",
+      "winner": "draw",
+      "winner_colour": "draw",
+      "plies": 101,
+      "reason": "60 plies with no capture",
+      "wall_s": 52.2
+    },
+    {
+      "n": 11,
+      "seed": 5005,
+      "A_colour": "black",
+      "winner": "B",
+      "winner_colour": "red",
+      "plies": 53,
+      "reason": "black wiped out",
+      "wall_s": 19.0
+    },
+    {
+      "n": 12,
+      "seed": 5005,
+      "A_colour": "red",
+      "winner": "A",
+      "winner_colour": "red",
+      "plies": 49,
+      "reason": "black wiped out",
+      "wall_s": 20.4
+    },
+    {
+      "n": 13,
+      "seed": 5006,
+      "A_colour": "black",
+      "winner": "B",
+      "winner_colour": "red",
+      "plies": 49,
+      "reason": "black wiped out",
+      "wall_s": 19.8
+    },
+    {
+      "n": 14,
+      "seed": 5006,
+      "A_colour": "red",
+      "winner": "A",
+      "winner_colour": "red",
+      "plies": 49,
+      "reason": "black wiped out",
+      "wall_s": 17.2
+    },
+    {
+      "n": 15,
+      "seed": 5007,
+      "A_colour": "black",
+      "winner": "B",
+      "winner_colour": "red",
+      "plies": 51,
+      "reason": "black wiped out",
+      "wall_s": 21.7
+    },
+    {
+      "n": 16,
+      "seed": 5007,
+      "A_colour": "red",
+      "winner": "A",
+      "winner_colour": "red",
+      "plies": 45,
+      "reason": "black wiped out",
+      "wall_s": 17.2
+    },
+    {
+      "n": 17,
+      "seed": 5008,
+      "A_colour": "black",
+      "winner": "draw",
+      "winner_colour": "draw",
+      "plies": 114,
+      "reason": "60 plies with no capture",
+      "wall_s": 57.7
+    },
+    {
+      "n": 18,
+      "seed": 5008,
+      "A_colour": "red",
+      "winner": "draw",
+      "winner_colour": "draw",
+      "plies": 114,
+      "reason": "60 plies with no capture",
+      "wall_s": 54.0
+    },
+    {
+      "n": 19,
+      "seed": 5009,
+      "A_colour": "black",
+      "winner": "draw",
+      "winner_colour": "draw",
+      "plies": 100,
+      "reason": "60 plies with no capture",
+      "wall_s": 53.0
+    },
+    {
+      "n": 20,
+      "seed": 5009,
+      "A_colour": "red",
+      "winner": "draw",
+      "winner_colour": "draw",
+      "plies": 100,
+      "reason": "60 plies with no capture",
+      "wall_s": 50.4
+    },
+    {
+      "n": 21,
+      "seed": 5010,
+      "A_colour": "black",
+      "winner": "B",
+      "winner_colour": "red",
+      "plies": 45,
+      "reason": "black wiped out",
+      "wall_s": 17.8
+    },
+    {
+      "n": 22,
+      "seed": 5010,
+      "A_colour": "red",
+      "winner": "A",
+      "winner_colour": "red",
+      "plies": 45,
+      "reason": "no legal move",
+      "wall_s": 16.8
+    },
+    {
+      "n": 23,
+      "seed": 5011,
+      "A_colour": "black",
+      "winner": "draw",
+      "winner_colour": "draw",
+      "plies": 101,
+      "reason": "60 plies with no capture",
+      "wall_s": 53.1
+    },
+    {
+      "n": 24,
+      "seed": 5011,
+      "A_colour": "red",
+      "winner": "draw",
+      "winner_colour": "draw",
+      "plies": 101,
+      "reason": "60 plies with no capture",
+      "wall_s": 50.0
+    }
+  ],
+  "A_wins": 6,
+  "B_wins": 6,
+  "draws": 12,
+  "A_stats": {
+    "name": "with-mate-distance",
+    "engine": "v9",
+    "note": "v9 full, 500ms",
+    "depth_setting": 20,
+    "time_budget_ms": 500,
+    "moves_played": 888,
+    "avg_time_per_move_s": 0.4254,
+    "max_time_per_move_s": 0.5023,
+    "avg_depth_reached": 5.77
+  },
+  "B_stats": {
+    "name": "without-mate-distance",
+    "engine": "v9",
+    "note": "v9 minus mate distance, 500ms",
+    "depth_setting": 20,
+    "time_budget_ms": 500,
+    "moves_played": 888,
+    "avg_time_per_move_s": 0.4249,
+    "max_time_per_move_s": 0.5033,
+    "avg_depth_reached": 5.81
+  },
+  "elapsed_total_s": 817.3
+}
