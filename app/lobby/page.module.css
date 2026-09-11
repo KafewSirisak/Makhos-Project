@@ -6,7 +6,7 @@
   background-position: center;
   display: grid;
   grid-template-rows: auto 1fr auto;  /* top / center / bottom */
-  padding: 20px 0px;
+  padding: 5px 0px;
   gap: 0;
   font-family: "Sarabun", "Noto Sans Thai", sans-serif;
   overflow: hidden;
@@ -62,7 +62,7 @@
 .logoWrapper {
   position: absolute;
   left: 75%;
-  top: 5px;           /* เลื่อนลงมา */
+  top: -10px;           /* เลื่อนลงมา */
   transform: translateX(-50%);
 }
 
@@ -95,10 +95,10 @@
 .centerLayout {
   display: flex;
   flex-direction: row;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 0;
-  overflow: hidden;          /* กันล้น */
+  overflow: hidden;          
   padding: 0;               
   margin: 0;  
 }
@@ -108,7 +108,7 @@
 .rankingBox {
   position: relative;
   width: 880px;
-  height: 620px;             /* ลดลงจาก 680px */
+  height: 580px;             /* ลดลงจาก 680px */
   background-image: url("/rank.png");
   background-size: 100% 100%;
   background-repeat: no-repeat;
@@ -116,12 +116,12 @@
   border: none;
   box-shadow: none;
   flex-shrink: 0;
-  margin-top: 120px;             /* เอา margin-top ออก */
+  margin-top: -60px;             
 }
 
 .rankingHeader {
   position: absolute;
-  top: 30%;
+  top: 28%;
   left: 55%;
   transform: translateX(-50%);
   width: 60%;
@@ -137,18 +137,19 @@
 
 .rankingList {
   position: absolute;
-  top: 45%;
-  left: 55%;
+  top: 40%;
+  left: 50%;
   transform: translateX(-50%);
-  width: 60%;
+  width: 40%;
   display: flex;
   flex-direction: column;
   gap: 20px;
+  padding-right: 40px; 
 }
 
 .rankingItem {
   display: flex;
-  justify-content: flex-start;  /* เปลี่ยนจาก space-between */
+  justify-content: space-between;  
   align-items: center;
   width: 100%;
   gap: 20px;                    /* ระยะห่างระหว่าง rank / ชื่อ / สกอ */
@@ -165,6 +166,8 @@
   display: flex;
   align-items: center;
   gap: 20px;
+  flex: 1;
+  min-width: 0;  
 }
 
 .rank {
@@ -185,7 +188,8 @@
 .playerName {
   font-size: 24px;
   font-weight: 600;
-  color: #1a0a00;
+  color: #1a0a00;            
+  min-width: 100px;
 }
 
 .score {
@@ -193,15 +197,16 @@
   font-weight: 900;
   color: #7a3d0e;
   text-shadow: 0 1px 3px rgba(0,0,0,0.2);
-  min-width: 80px;              /* กำหนดความกว้างให้ตรงกัน */
+  flex-shrink: 0;              
   text-align: right;            /* ชิดขวาตรงกัน */
+  min-width: 40px;
 }
 
 /* เมนูขวา */
 .menuRight {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 4px;
   align-items: flex-end;
   padding-right: 120px;
   padding-top: 120px;      /* ลดจาก 80px */
@@ -209,8 +214,8 @@
 
 .imgBtn {
   position: relative;
-  width: 420px;
-  height: 130px;
+  width: 380px;
+  height: 100px;
   cursor: pointer;
   border-radius: 12px;
   overflow: hidden;
@@ -222,7 +227,7 @@
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
-  font-size: 34px;
+  font-size: 28px;
   font-weight: 900;
   color: #1a0a00;
   white-space: nowrap;
@@ -239,29 +244,35 @@
 /* ===== แถวล่าง ===== */
 .bottomMenu {
   display: flex;
-  gap: 0px;
+  gap: 30px;
   justify-content: flex-end;
-  padding-right: 80px;
+  padding-right: 90px;
   padding-bottom: -20px;      /* เพิ่ม padding-bottom */
 }
 
 .imgBtnsmall {
   position: relative;
-  width: 250px;           
-  height: 170px;          
+  width: 180px;
+  height: 120px;
   cursor: pointer;
   border-radius: 12px;
-  overflow: hidden;
-  transition: transform 0.2s;
-  background: transparent;
+  background-size: 100% 100%;  
+  background-repeat: no-repeat;
+  background-color: transparent;
   border: none;
-  padding: 0;
-  box-shadow: none;
   outline: none;
+  box-shadow: none;
+  padding: 0;
+  margin: 0;
   -webkit-appearance: none;
   appearance: none;
+  font: inherit;
+  transition: transform 0.2s;
 }
 
+.imgBtnsmall:hover { transform: scale(1.07); }
+.imgBtnsmall:active { transform: scale(0.96); }
+.imgBtnsmall:focus { outline: none; }        /* กัน focus ring สีฟ้าตอนคลิก/tab */
 .imgBtnsmall:hover { transform: scale(1.07); }
 .imgBtnsmall:active { transform: scale(0.96); }
 
@@ -280,3 +291,42 @@
   font-weight: 800;
   color: #1a0a00;
 }
+
+.menuRightlo {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  align-items: flex-end;
+  padding-right: 180px;
+  padding-top: 60px;
+}
+
+/* ปุ่มสำหรับ login (เล็กกว่า) */
+.imgBtnlo {
+  position: relative;
+  width: 380px !important;
+  height: 78px !important;
+  cursor: pointer;
+  border-radius: 12px;
+  overflow: hidden;
+  transition: transform 0.2s, filter 0.2s;
+}
+
+.imgBtnlo span {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 26px !important;
+  font-weight: 900;
+  color: #1a0a00;
+  white-space: nowrap;
+  z-index: 2;
+}
+
+.imgBtnlo:hover {
+  transform: scale(1.05);
+  filter: brightness(1.12);
+}
+
+.imgBtnlo:active { transform: scale(0.97); }

@@ -10,43 +10,43 @@ const NotifyPage: FC = () => {
   const [message, setMessage] = useState<string>("");
   const [submitted, setSubmitted] = useState<boolean>(false);
   const [imageFile, setImageFile] = useState<File | null>(null);
-  const [isSending, setIsSending] = useState<boolean>(false); // เพิ่มสถานะกำลังส่ง
+  const [sending, setSending] = useState<boolean>(false);
+  const [errorMsg, setErrorMsg] = useState<string>("");
 
   const handleSubmit = async (): Promise<void> => {
-    if (!message.trim() || isSending) return;
-
-    setIsSending(true);
-    setSubmitted(false);
-
-    // ใช้ FormData สำหรับส่งข้อความพร้อมอัปโหลดไฟล์ข้อมูล
-    const formData = new FormData();
-    formData.append("userId", "1"); // ใส่ ID ของยูสเซอร์ (ในอนาคตดึงมาจากระบบ Auth)
-    formData.append("message", message);
-    if (imageFile) {
-      formData.append("image", imageFile);
-    }
+    if (!message.trim() || sending) return;
+    setSending(true);
+    setErrorMsg("");
 
     try {
-      const response = await fetch("http://localhost:8000/feedback", {
+      const formData = new FormData();
+      formData.append("message", message.trim());
+      if (imageFile) formData.append("image", imageFile);
+
+      const token = localStorage.getItem("token");
+      const headers: HeadersInit = {};
+      if (token) headers.Authorization = `Bearer ${token}`;
+
+      const res = await fetch(`${process.env.NEXT_PUBLIC_BACKEND_URL}/feedback`, {
         method: "POST",
-        body: formData, // ส่ง formData ไปตรงๆ ไม่ต้องตั้ง Content-Type Header เอง (Browser จะจัดการให้)
+        headers,
+        body: formData,
       });
 
-      if (response.ok) {
+      const data = await res.json();
+
+      if (res.ok) {
         setSubmitted(true);
         setMessage("");
         setImageFile(null);
-        
-        // หายไปหลังจาก 4 วินาที
-        setTimeout(() => setSubmitted(false), 4000);
       } else {
-        alert("เกิดข้อผิดพลาดจากระบบ ไม่สามารถส่งได้");
+        setErrorMsg(data.error || "ส่ง Feedback ไม่สำเร็จ");
       }
-    } catch (error) {
-      console.error("Failed to send feedback:", error);
-      alert("ไม่สามารถเชื่อมต่อกับเซิร์ฟเวอร์ได้");
+    } catch (err) {
+      console.error("Feedback submit failed:", err);
+      setErrorMsg("ไม่สามารถเชื่อมต่อกับ Server ได้");
     } finally {
-      setIsSending(false);
+      setSending(false);
     }
   };
 
@@ -73,7 +73,7 @@ const NotifyPage: FC = () => {
         <div className={styles.headerCenter}>
           <Image src="/logo.jpg" alt="Makhos Logo" width={160} height={65} className={styles.logo} />
           <div className={styles.divider} />
-          <span className={styles.headerTitle}>Feedback</span>
+          <span className={styles.headerTitle}>แจ้งระบบ</span>
         </div>
 
         <div className={styles.headerRight} />
@@ -91,7 +91,6 @@ const NotifyPage: FC = () => {
           value={message}
           onChange={(e: ChangeEvent<HTMLTextAreaElement>) => setMessage(e.target.value)}
           rows={6}
-          disabled={isSending}
         />
 
         {/* Upload */}
@@ -101,25 +100,25 @@ const NotifyPage: FC = () => {
             accept="image/*"
             onChange={handleImageChange}
             style={{ display: "none" }}
-            disabled={isSending}
           />
           <span>Upload image to help</span>
           {imageFile && <span className={styles.fileName}>{imageFile.name}</span>}
         </label>
 
         {/* Submit */}
-        <button 
-          className={styles.submitBtn} 
-          onClick={handleSubmit}
-          disabled={isSending || !message.trim()}
-        >
-          {isSending ? "submitting..." : "submit"}
+        <button className={styles.submitBtn} onClick={handleSubmit} disabled={sending}>
+          {sending ? "กำลังส่ง..." : "submit"}
         </button>
+
+        {/* Error message */}
+        {errorMsg && (
+          <p style={{ color: "#ff6b6b", marginTop: 8 }}>{errorMsg}</p>
+        )}
 
         {/* Thank you message */}
         {submitted && (
           <p className={styles.thankYou}>
-            "Thank you for your feedback. Your comments are extremely valuable to our website."
+            Thank you for your feedback. Your comments are extremely valuable to our website.
           </p>
         )}
       </div>

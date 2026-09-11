@@ -9,7 +9,7 @@ import (
 	"golang.org/x/crypto/bcrypt"
 )
  
-var jwtKey = []byte("secret_key")
+var JwtKey = []byte("secret_key")
  
 type LoginInput struct {
 	Email    string `json:"email"`
@@ -44,7 +44,7 @@ func Login(c fiber.Ctx) error {
 		"exp":     time.Now().Add(time.Hour * 72).Unix(),
 	}
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
-	t, _ := token.SignedString(jwtKey)
+	t, _ := token.SignedString(JwtKey)
  
 	return c.JSON(fiber.Map{
 		"token": t,
@@ -77,7 +77,6 @@ func SyncSocialUser(sub, email, name, provider string) (*User, error) {
 		}
 	} else {
 		// มีอยู่แล้ว — อัปเดตชื่อ
-		DB.Model(&user).Update("name", name)
 	}
  
 	return &user, nil
@@ -112,7 +111,7 @@ func SocialSync(c fiber.Ctx) error {
 		"exp":     time.Now().Add(time.Hour * 72).Unix(),
 	}
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
-	t, _ := token.SignedString(jwtKey)
+	t, _ := token.SignedString(JwtKey)
  
 	return c.JSON(fiber.Map{
 		"status": "success",

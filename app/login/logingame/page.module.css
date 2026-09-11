@@ -189,9 +189,8 @@
 }
 
 .btnGoogle img,
-.btnFacebook img,
-.btnLine img,
-.btnOutlook img {
+.btnFacebook img
+{
   width: 18px;
   height: 18px;
   object-fit: contain;
