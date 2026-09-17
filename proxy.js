@@ -55,7 +55,17 @@ export async function proxy(request) {
   }
 
   // หน้าที่ต้อง login เท่านั้น — ไม่รวม /lobby (guest เข้าได้)
-  const protectedPaths = ["/online", "/gameai", "/profile", "/ranking"];
+  //
+  // ⚠️ หมายเหตุ: ตัด /online, /gameai, /profile, /ranking ออกจากการเช็คตรงนี้แล้ว
+  // เพราะ middleware นี้เช็คได้แค่ "Auth0 session" (cookie ฝั่ง server) เท่านั้น
+  // แต่คนที่ login ด้วย email/password ธรรมดา (ผ่าน /login ของ Go backend) จะได้ JWT
+  // เก็บไว้ใน localStorage แทน ซึ่ง middleware ที่รันฝั่ง server อ่านไม่ได้เลย
+  // ผลคือคน login แบบ email/password จะโดนเด้งกลับ /login ทุกครั้งที่เข้าหน้าพวกนี้
+  // ทั้งที่ login สำเร็จแล้วจริงๆ (ใช้ /me, /user/stats ฯลฯ ได้ปกติ)
+  //
+  // หน้าพวกนี้เช็ค token จาก localStorage เองอยู่แล้วฝั่ง client (ดูใน page.tsx ของแต่ละหน้า)
+  // จึงปล่อยให้แต่ละหน้าจัดการ redirect เองแทน ไม่ต้องเช็คซ้ำที่ middleware
+  const protectedPaths = [];
   const isProtected = protectedPaths.some((p) => pathname.startsWith(p));
 
   if (isProtected) {

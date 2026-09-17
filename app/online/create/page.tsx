@@ -69,6 +69,8 @@ const CreateRoomPage: FC = () => {
         sessionStorage.setItem("sessionId", data.sessionID);
         sessionStorage.setItem("myColor", "red");
         sessionStorage.setItem("opponent", data.opponent);
+        // พาเข้าเกมทันที ไม่ต้องรอกดปุ่ม "เล่นเลย!" เอง (อีกฝั่งก็ auto เข้าเกมพร้อมกันเหมือนกัน)
+        router.push("/online/play");
       }
     };
 

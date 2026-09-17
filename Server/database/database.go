@@ -147,7 +147,7 @@ func GetUserStats(userID uint) (UserStats, []MatchHistoryItem, error) {
 
 	total := wins + losses
 	winRate := "0.0"
-	if total > 0 {
+	if total > 0 {	
 		winRate = fmt.Sprintf("%.1f", float64(wins)/float64(total)*100)
 	}
 
@@ -182,6 +182,33 @@ func GetUserStats(userID uint) (UserStats, []MatchHistoryItem, error) {
 func SaveGameResult(userID uint, userName string, won bool, score int) error {
 	result := GameResult{UserID: userID, Won: won, Score: score}
 	return DB.Create(&result).Error
+}
+
+// ── GameStats ───────────────────────────────────────────
+
+type GameStats struct {
+	ID              uint      `gorm:"primaryKey;autoIncrement"`
+	GameID          string    `gorm:"type:uuid;uniqueIndex;not null" json:"gameId"`
+	UserID          uint      `gorm:"index;not null" json:"userId"`
+	OpponentID      uint      `json:"opponentId"`
+	Won             string    `gorm:"type:varchar(10)" json:"won"` // "win" | "lose" | "draw"
+	TotalTime       int       `json:"totalTime"`      // วินาที
+	AvgTimePerMove  float64   `json:"avgTimePerMove"` // วินาที
+	PiecesCaptured  int       `json:"piecesCaptured"`
+	KingsCaptured   int       `json:"kingsCaptured"`
+	KingsPromoted   int       `json:"kingsPromoted"`
+	Combos          int       `json:"combos"`
+	PerfectGame     bool      `json:"perfectGame"`
+	StreakCount     int       `json:"streakCount"`
+	TotalScore      int       `json:"totalScore"`
+	OldElo          int       `json:"oldElo"`
+	NewElo          int       `json:"newElo"`
+	EloDelta        int       `json:"eloDelta"`
+	CreatedAt       time.Time
+}
+
+func SaveGameStats(g *GameStats) error {
+	return DB.Create(g).Error
 }
 
 func GetLeaderboard(limit int) ([]LeaderboardEntry, error) {
