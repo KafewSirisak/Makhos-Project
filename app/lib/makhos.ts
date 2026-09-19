@@ -365,3 +365,30 @@ export function numberBoardToBoard(
     ),
   );
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  BOARD MIRROR — ใช้ตอนผู้เล่นเลือกเล่นหมากดำ (AI ต้องเล่นแดง)
+//  AI service ประเมินกระดานจากมุมของ "ดำ" เสมอ (v8 ไม่มีทางสั่งให้เล่นแดงได้เลย)
+//  ก่อนส่งกระดานให้ AI จึงพลิกแถว + สลับสี เพื่อให้ AI มองว่าตัวเองเป็นดำเหมือนเดิม
+//  แล้วพลิกกลับตอนรับผลลัพธ์ เป็นทรานส์ฟอร์มเดียวกับ makhos_engine.mirror_board()
+//  ฝั่ง Python และเป็น involution (พลิกสองครั้งได้ของเดิม) จึงใช้ฟังก์ชันเดียว
+//  ได้ทั้งขาไปและขากลับ
+// ─────────────────────────────────────────────────────────────────────────────
+
+const SWAP_COLOR: Record<string, Piece> = {
+  red: "black",
+  black: "red",
+  red_king: "black_king",
+  black_king: "red_king",
+};
+
+export const swapColor = (p: Piece): Piece => (p ? SWAP_COLOR[p] : null);
+
+export function mirrorBoard(board: Board): Board {
+  return Array.from({ length: 8 }, (_, r) => board[7 - r].map(swapColor));
+}
+
+export const mirrorCoord = ([r, c]: [number, number]): [number, number] => [
+  7 - r,
+  c,
+];

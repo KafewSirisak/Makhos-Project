@@ -64,7 +64,8 @@ const Lobby: FC = () => {
           <div
             key={item.level}
             className="imgBtng"
-            onClick={() => router.push(`/level/${item.level}`)} 
+            // เลือกระดับแล้วไปหน้าเลือกฝั่งก่อน ที่นั่นจะส่ง ?player=red|white ต่อเข้าเกม
+            onClick={() => router.push(`/level/${item.level}/first`)}
           >
             <Image
               src="/btng.jpg"

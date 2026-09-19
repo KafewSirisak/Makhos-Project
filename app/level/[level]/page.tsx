@@ -1,12 +1,12 @@
 "use client";
 
-import { FC, useEffect, useState, use } from "react";
+import { FC, Suspense, useEffect, useRef, useState, use } from "react";
 import Image from "next/image";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   Board, Move, Piece, createBoard, getAllMoves, applyMove,
   countPieces, boardToQuery, numberBoardToBoard,
-  isRed, isBlack, isKing,
+  isRed, isBlack, isKing, mirrorBoard, mirrorCoord,
 } from "@/app/lib/makhos";
 
 // 1. Define your props interface (optional, but cleaner)
@@ -14,9 +14,21 @@ interface PageProps {
   params: Promise<{ level: string }>;
 }
 
-// 2. Write the async arrow function without 'FC'
+// useSearchParams() ต้องอยู่ใต้ Suspense boundary ไม่งั้น Next จะ bail out
+// ออกจาก static rendering ทั้งหน้า
 const Home = ({ params }: PageProps) => {
+  const { level } = use(params);
+  return (
+    <Suspense fallback={null}>
+      <Game level={level} />
+    </Suspense>
+  );
+};
+
+// 2. Write the async arrow function without 'FC'
+const Game = ({ level }: { level: string }) => {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [time, setTime] = useState(0);
   const [board, setBoard] = useState<Board>(createBoard());
   const [selected, setSelected] = useState<[number, number] | null>(null);
@@ -27,7 +39,20 @@ const Home = ({ params }: PageProps) => {
   const [capturedRed, setCapturedRed] = useState<Piece[]>([]);
   const [capturedBlack, setCapturedBlack] = useState<Piece[]>([]);
 
-  const { level } = use(params);
+  // ฝั่งที่ผู้เล่นเลือกจากหน้า /level/[level]/first — หน้านั้นส่งมาเป็น "red" | "white"
+  // แต่ภายในเกม (และใน engine) ใช้คำว่า red/black จึง map ที่ขอบ route จุดเดียว
+  // ไม่ระบุมา = แดง ซึ่งเป็นพฤติกรรมเดิมก่อนมีฟีเจอร์นี้
+  const humanColor: "red" | "black" =
+    searchParams.get("player") === "white" ? "black" : "red";
+  const aiColor: "red" | "black" = humanColor === "red" ? "black" : "red";
+
+  // แดงเดินก่อนเสมอ ถ้าผู้เล่นเป็นดำก็แปลว่า AI เป็นฝ่ายเปิดเกม
+  // และต้องพลิกกระดานตอนแสดงผลเพื่อให้หมากของผู้เล่นอยู่ด้านล่างเสมอ
+  const flipView = humanColor === "black";
+
+  const isHumanPiece = (p: Piece) => (humanColor === "red" ? isRed(p) : isBlack(p));
+  const captured = { red: capturedRed, black: capturedBlack };
+  const setCaptured = { red: setCapturedRed, black: setCapturedBlack };
 
   const isExpert = level === "expert";
 
@@ -60,7 +85,7 @@ const Home = ({ params }: PageProps) => {
     const redLost = red === 0 || redMoves === 0;
     const blackLost = black === 0 || blackMoves === 0;
     if (redLost || blackLost) {
-      const humanWon = blackLost;
+      const humanWon = humanColor === "red" ? blackLost : redLost;
       setGameOver(true);
       notifyAIResult(!humanWon);
       setTimeout(() => router.push(`/level/${level}/result?result=${humanWon ? "win" : "lose"}`), 800);
@@ -69,37 +94,62 @@ const Home = ({ params }: PageProps) => {
     return false;
   };
 
-  const callAI = async (boardAfterHuman: Board, from: [number, number], to: [number, number]) => {
+  const callAI = async (
+    boardAfterHuman: Board,
+    from: [number, number] | null,
+    to: [number, number] | null,
+  ) => {
     setAiThinking(true);
     try {
-      const playerMove = `${from[0]}${from[1]}${to[0]}${to[1]}`;
-      const query = boardToQuery(boardAfterHuman);
+      // AI คิดจากมุมของหมากดำเสมอ ถ้ารอบนี้ AI ต้องเล่นแดงก็พลิกกระดาน (แถว + สี)
+      // ก่อนส่ง แล้วพลิกผลลัพธ์กลับ ทำแบบนี้ได้ทั้ง v8 (ไม่มี ai_color) และ v9
+      const flip = aiColor === "red";
+      const f = from && flip ? mirrorCoord(from) : from;
+      const t = to && flip ? mirrorCoord(to) : to;
+      // ตาเปิดเกมของ AI ไม่มีการเดินของผู้เล่นนำหน้า ส่ง "0000" แทน — backend
+      // ตรวจแค่ว่าเป็นตัวเลข 4 หลัก แล้ว echo กลับ ไม่ได้เอาไปใช้ตัดสินใจเดิน
+      const playerMove = f && t ? `${f[0]}${f[1]}${t[0]}${t[1]}` : "0000";
+      const sentBoard = flip ? mirrorBoard(boardAfterHuman) : boardAfterHuman;
+      const query = boardToQuery(sentBoard);
       const res = await fetch(`${process.env.NEXT_PUBLIC_AI_URL}/ai/turn/${level}/${playerMove}?${query}`);
       if (!res.ok) throw new Error(`AI ${res.status}`);
       const data = await res.json();
-      const newBoard = numberBoardToBoard(data.board, boardAfterHuman);
+      // fallback ต้องอยู่ในระบบพิกัดเดียวกับที่ส่งไป เพราะจะถูกพลิกกลับพร้อมกัน
+      const returned = numberBoardToBoard(data.board, sentBoard);
+      const newBoard = flip ? mirrorBoard(returned) : returned;
 
-      // track captured red pieces
+      // track captured pieces ของฝั่งผู้เล่น (AI เพิ่งเดิน จึงกินได้เฉพาะหมากเรา)
       const before = countPieces(boardAfterHuman);
       const after = countPieces(newBoard);
-      const diff = before.red - after.red;
-      if (diff > 0) setCapturedRed(p => [...p, ...Array(diff).fill("r")]);
+      const diff = before[humanColor] - after[humanColor];
+      if (diff > 0)
+        setCaptured[humanColor](p => [...p, ...Array(diff).fill(humanColor === "red" ? "r" : "b")]);
 
       setBoard(newBoard);
-      if (!checkGameEnd(newBoard)) setTurn("red");
+      if (!checkGameEnd(newBoard)) setTurn(humanColor);
     } catch (err) {
       console.error("[AI] failed:", err);
-      setTurn("red");
+      setTurn(humanColor);
     } finally {
       setAiThinking(false);
     }
   };
 
+  // ผู้เล่นเป็นดำ = AI ถือแดงและต้องเปิดเกม ยิงครั้งเดียวตอน mount
+  // (ref กัน StrictMode ใน dev ที่ mount ซ้ำแล้วจะยิงสองตา)
+  const openingFired = useRef(false);
+  useEffect(() => {
+    if (aiColor !== "red" || openingFired.current) return;
+    openingFired.current = true;
+    callAI(createBoard(), null, null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [aiColor]);
+
   const handleClick = (row: number, col: number) => {
-    if (aiThinking || turn !== "red" || gameOver) return;
+    if (aiThinking || turn !== humanColor || gameOver) return;
     const piece = board[row][col];
-    if (piece && isRed(piece)) {
-      const allMoves = getAllMoves(board, "red");
+    if (piece && isHumanPiece(piece)) {
+      const allMoves = getAllMoves(board, humanColor);
       const pieceMoves = allMoves.filter(m => m.path[0][0] === row && m.path[0][1] === col);
       setSelected([row, col]);
       setValidMoves(pieceMoves);
@@ -114,13 +164,14 @@ const Home = ({ params }: PageProps) => {
         const before = countPieces(board);
         const newBoard = applyMove(board, move);
         const after = countPieces(newBoard);
-        const diff = before.black - after.black;
-        if (diff > 0) setCapturedBlack(p => [...p, ...Array(diff).fill("b")]);
+        const diff = before[aiColor] - after[aiColor];
+        if (diff > 0)
+          setCaptured[aiColor](p => [...p, ...Array(diff).fill(aiColor === "red" ? "r" : "b")]);
         setBoard(newBoard);
         setSelected(null);
         setValidMoves([]);
         if (!checkGameEnd(newBoard)) {
-          setTurn("black");
+          setTurn(aiColor);
           const [fr, fc] = move.path[0];
           const [tr, tc] = move.path[move.path.length - 1];
           callAI(newBoard, [fr, fc], [tr, tc]);
@@ -140,8 +191,8 @@ const Home = ({ params }: PageProps) => {
     <div style={s.page}>
       <div style={s.container}>
 
-        {/* ช่องเก็บหมากดำ (บน) */}
-        <CapturedBar pieces={capturedBlack} color="black" />
+        {/* ช่องเก็บหมากที่เรากินได้ (บน) */}
+        <CapturedBar pieces={captured[aiColor]} color={aiColor} />
 
         {/* Timer */}
         <div style={s.timerBox}>
@@ -154,8 +205,13 @@ const Home = ({ params }: PageProps) => {
         {/* กระดาน */}
         <div style={s.boardWrapper}>
           <div style={s.board}>
-            {board.map((rowArr, row) =>
-              rowArr.map((piece, col) => {
+            {Array.from({ length: 8 }, (_, dr) =>
+              Array.from({ length: 8 }, (_, dc) => {
+                // หมุนกระดาน 180° ตอนผู้เล่นถือดำ เพื่อให้หมากของเราอยู่ล่างเสมอ
+                // การหมุน 180° รักษา (row+col)%2 ไว้ ช่องดำจึงยังเป็นช่องดำเหมือนเดิม
+                const row = flipView ? 7 - dr : dr;
+                const col = flipView ? 7 - dc : dc;
+                const piece = board[row][col];
                 const isDark = (row + col) % 2 === 1;
                 const selCell = isSelected(row, col);
                 const destCell = isValidDest(row, col);
@@ -170,7 +226,7 @@ const Home = ({ params }: PageProps) => {
                         : "#F0D9B5",
                       boxShadow: isDark ? "inset 0 2px 4px rgba(0,0,0,0.4)" : "inset 0 1px 2px rgba(255,255,255,0.3)",
                       outline: selCell ? "3px solid #e6c50a" : "none",
-                      cursor: turn === "red" && !aiThinking && !gameOver ? "pointer" : "default",
+                      cursor: turn === humanColor && !aiThinking && !gameOver ? "pointer" : "default",
                     }}
                   >
                     {destCell && !piece && (
@@ -190,8 +246,8 @@ const Home = ({ params }: PageProps) => {
           </div>
         </div>
 
-        {/* ช่องเก็บหมากแดง (ล่าง) */}
-        <CapturedBar pieces={capturedRed} color="red" />
+        {/* ช่องเก็บหมากที่เราเสียไป (ล่าง) */}
+        <CapturedBar pieces={captured[humanColor]} color={humanColor} />
 
       </div>
 
