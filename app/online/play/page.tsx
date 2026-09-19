@@ -4,17 +4,9 @@ import { FC, useEffect, useRef, useState, useCallback } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import {
-  Board, Move, Piece, createBoard, getAllMoves, applyMove,
+  Board, Move, Piece, createBoard, getAllMoves,
   countPieces, isRed, isKing,
 } from "@/app/lib/makhos";
-
-// ── WebSocket message types ───────────────────────────────────────────────────
-type WsMsg =
-  | { type: "waiting" }
-  | { type: "matched"; color: "red" | "black"; opponentId: number; opponentName: string }
-  | { type: "move"; from: [number, number]; to: [number, number] }
-  | { type: "game_over"; winner: "red" | "black" }
-  | { type: "opponent_disconnected" };
 
 // ── Main Component ────────────────────────────────────────────────────────────
 const Home: FC = () => {
@@ -37,12 +29,15 @@ const Home: FC = () => {
   const [myName, setMyName] = useState("คุณ");
   const [myId, setMyId] = useState<number | null>(null);
   const [disconnected, setDisconnected] = useState(false);
+  const [wsError, setWsError] = useState<string | null>(null);
 
   // refs เพื่อให้ใช้ใน callback ได้โดยไม่ต้อง re-render
   const myColorRef = useRef<"red" | "black" | null>(null);
   const myIdRef = useRef<number | null>(null);
   const opponentIdRef = useRef<number | null>(null);
   const turnRef = useRef<"red" | "black">("red");
+  const sessionIdRef = useRef<string | null>(null);
+  const myNameRef = useRef<string>("คุณ");
 
   // timer
   const [time, setTime] = useState(0);
@@ -56,32 +51,16 @@ const Home: FC = () => {
 
   const wsRef = useRef<WebSocket | null>(null);
 
-  // ── ดึง user info ──────────────────────────────────────────────────────────
-  useEffect(() => {
-    const token = localStorage.getItem("token");
-    if (!token) return;
-    fetch("http://localhost:8000/me", {
-      headers: { Authorization: `Bearer ${token}` },
-    })
-      .then(r => r.json())
-      .then(d => {
-        setMyId(d.id);
-        myIdRef.current = d.id;
-        setMyName(d.name ?? "คุณ");
-      })
-      .catch(console.error);
-  }, []);
-
   // ── Submit ELO ────────────────────────────────────────────────────────────
   const submitGameResult = useCallback(async (winner: "red" | "black") => {
     const uid = myIdRef.current;
     const color = myColorRef.current;
     const oid = opponentIdRef.current;
-    if (!uid || !color || !oid) return;
+    if (!uid || !color || !oid) return; // opponentId ไม่รู้ (ดูหมายเหตุด้านล่าง) — ข้ามการบันทึก ELO
     const token = localStorage.getItem("token");
     const won = winner === color;
     try {
-      const res = await fetch("http://localhost:8000/game/result", {
+      const res = await fetch(`${process.env.NEXT_PUBLIC_BACKEND_URL}/game/result`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -100,7 +79,7 @@ const Home: FC = () => {
     }
   }, [router]);
 
-  // ── Check Game End ────────────────────────────────────────────────────────
+  // ── Check Game End (ตรวจฝั่ง client แล้วแจ้ง server ให้ broadcast ให้อีกฝั่งด้วย) ──
   const checkGameEnd = useCallback((b: Board): boolean => {
     const { red, black } = countPieces(b);
     const redMoves = getAllMoves(b, "red").length;
@@ -109,7 +88,10 @@ const Home: FC = () => {
     const blackLost = black === 0 || blackMoves === 0;
     if (redLost || blackLost) {
       const winner = blackLost ? "red" : "black";
-      wsRef.current?.send(JSON.stringify({ type: "game_over", winner }));
+      wsRef.current?.send(JSON.stringify({
+        type: "game_over",
+        payload: { sessionId: sessionIdRef.current, winner },
+      }));
       setGameOver(true);
       setStatus("over");
       submitGameResult(winner);
@@ -118,74 +100,104 @@ const Home: FC = () => {
     return false;
   }, [submitGameResult]);
 
-  // ── เปิด WebSocket ─────────────────────────────────────────────────────────
+  // ── ดึง user info แล้วค่อยเปิด WebSocket (ต้องรู้ชื่อตัวเองก่อน เพราะ backend จับคู่ session ด้วยชื่อ) ──
   useEffect(() => {
     const token = localStorage.getItem("token");
-    const ws = new WebSocket(`ws://localhost:8000/ws/game?token=${token ?? ""}`);
+    const sessionId = sessionStorage.getItem("sessionId");
+    const storedOpponent = sessionStorage.getItem("opponent");
+
+    if (!sessionId) {
+      // เข้าหน้านี้ตรงๆ โดยไม่ได้ผ่านหน้าสร้าง/เข้าร่วมห้องมาก่อน
+      router.push("/online");
+      return;
+    }
+    sessionIdRef.current = sessionId;
+    if (storedOpponent) setOpponentName(storedOpponent);
+
+    if (!token) {
+      setWsError("กรุณาเข้าสู่ระบบก่อนเล่นออนไลน์");
+      return;
+    }
+
+    fetch(`${process.env.NEXT_PUBLIC_BACKEND_URL}/me`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+      .then(r => r.ok ? r.json() : Promise.reject(new Error(`/me returned ${r.status}`)))
+      .then(d => {
+        setMyId(d.id);
+        myIdRef.current = d.id;
+        const name = d.name ?? "คุณ";
+        setMyName(name);
+        myNameRef.current = name;
+        connectWebSocket(name, sessionId);
+      })
+      .catch((err) => {
+        console.error("โหลดข้อมูลผู้เล่นไม่สำเร็จ:", err);
+        setWsError("โหลดข้อมูลผู้เล่นไม่สำเร็จ");
+      });
+
+    return () => wsRef.current?.close();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // ── เปิด WebSocket แล้ว rejoin เข้า session เดิม (session ถูกสร้างไว้แล้วตอนหน้าสร้าง/เข้าร่วมห้อง) ──
+  const connectWebSocket = useCallback((name: string, sessionId: string) => {
+    const backendUrl = process.env.NEXT_PUBLIC_BACKEND_URL || "";
+    const wsUrl = backendUrl.replace(/^http/, "ws");
+    const ws = new WebSocket(`${wsUrl}/ws/game?name=${encodeURIComponent(name)}`);
     wsRef.current = ws;
 
-    ws.onopen = () => setStatus("waiting");
+    ws.onopen = () => {
+      ws.send(JSON.stringify({ type: "rejoin", payload: { sessionId } }));
+    };
 
     ws.onmessage = (e) => {
-      const msg: WsMsg = JSON.parse(e.data);
+      const raw = JSON.parse(e.data);
+      const type: string = raw.type;
+      const data = typeof raw.payload === "string" ? JSON.parse(raw.payload) : raw.payload;
 
-      if (msg.type === "waiting") {
-        setStatus("waiting");
-      }
-
-      if (msg.type === "matched") {
-        myColorRef.current = msg.color;
-        opponentIdRef.current = msg.opponentId;
-        setMyColor(msg.color);
-        setOpponentId(msg.opponentId);
-        setOpponentName(msg.opponentName ?? "คู่ต่อสู้");
+      if (type === "game_start") {
+        myColorRef.current = data.color;
+        setMyColor(data.color);
+        setOpponentName(data.opponent || "คู่ต่อสู้");
+        if (data.board) setBoard(data.board);
+        const t = data.turn ?? "red";
+        turnRef.current = t;
+        setTurn(t);
         setStatus("playing");
       }
 
-      if (msg.type === "move") {
-        const currentTurn = turnRef.current;
-        const opColor = currentTurn === "red" ? "black" : "red";
-
+      if (type === "move_made") {
         setBoard(prev => {
-          const allMoves = getAllMoves(prev, opColor);
-          const matched = allMoves.find(m =>
-            m.path[0][0] === msg.from[0] &&
-            m.path[0][1] === msg.from[1] &&
-            m.path[m.path.length - 1][0] === msg.to[0] &&
-            m.path[m.path.length - 1][1] === msg.to[1]
-          );
-          if (!matched) return prev;
-
           const before = countPieces(prev);
-          const newBoard = applyMove(prev, matched);
-          const after = countPieces(newBoard);
-
-          if (opColor === "black") {
-            const diff = before.red - after.red;
-            if (diff > 0) setCapturedRed(p => [...p, ...Array(diff).fill("r")]);
-          } else {
+          const after = countPieces(data.board);
+          if (data.by === "red") {
             const diff = before.black - after.black;
             if (diff > 0) setCapturedBlack(p => [...p, ...Array(diff).fill("b")]);
+          } else {
+            const diff = before.red - after.red;
+            if (diff > 0) setCapturedRed(p => [...p, ...Array(diff).fill("r")]);
           }
-
-          return newBoard;
+          return data.board;
         });
-
-        const nextTurn = currentTurn === "red" ? "black" : "red";
-        turnRef.current = nextTurn;
-        setTurn(nextTurn);
+        turnRef.current = data.turn;
+        setTurn(data.turn);
+        checkGameEnd(data.board);
       }
 
-      if (msg.type === "game_over") {
+      if (type === "game_over") {
         setGameOver(true);
         setStatus("over");
-        submitGameResult(msg.winner);
+        const winnerColor: "red" | "black" =
+          data.winner === myNameRef.current
+            ? (myColorRef.current ?? "red")
+            : (myColorRef.current === "red" ? "black" : "red");
+        submitGameResult(winnerColor);
       }
 
-      if (msg.type === "opponent_disconnected") {
-        setDisconnected(true);
-        setGameOver(true);
-        setStatus("over");
+      if (type === "error") {
+        console.error("WS error:", data?.message);
+        setWsError(data?.message ?? "เกิดข้อผิดพลาด");
       }
     };
 
@@ -195,11 +207,7 @@ const Home: FC = () => {
         return prev;
       });
     };
-
-    return () => ws.close();
-  }, [submitGameResult]);
-
-  // ── Handle Click ──────────────────────────────────────────────────────────
+  }, [submitGameResult, checkGameEnd]);
   const handleClick = (row: number, col: number) => {
     if (gameOver || status !== "playing" || !myColor) return;
     if (turn !== myColor) return;
@@ -223,31 +231,22 @@ const Home: FC = () => {
         return tr === row && tc === col;
       });
       if (move) {
-        const before = countPieces(board);
-        const newBoard = applyMove(board, move);
-        const after = countPieces(newBoard);
+        const [fr, fc] = move.path[0];
+        const [tr, tc] = move.path[move.path.length - 1];
 
-        if (myColor === "red") {
-          const diff = before.black - after.black;
-          if (diff > 0) setCapturedBlack(p => [...p, ...Array(diff).fill("b")]);
-        } else {
-          const diff = before.red - after.red;
-          if (diff > 0) setCapturedRed(p => [...p, ...Array(diff).fill("r")]);
-        }
-
-        setBoard(newBoard);
         setSelected(null);
         setValidMoves([]);
 
-        const [fr, fc] = move.path[0];
-        const [tr, tc] = move.path[move.path.length - 1];
-        wsRef.current?.send(JSON.stringify({ type: "move", from: [fr, fc], to: [tr, tc] }));
-
-        if (!checkGameEnd(newBoard)) {
-          const nextTurn = myColor === "red" ? "black" : "red";
-          turnRef.current = nextTurn;
-          setTurn(nextTurn);
-        }
+        wsRef.current?.send(JSON.stringify({
+          type: "move",
+          payload: {
+            sessionId: sessionIdRef.current,
+            fromRow: fr, fromCol: fc,
+            toRow: tr, toCol: tc,
+          },
+        }));
+        // หมายเหตุ: ไม่ apply board เองที่นี่ — รอ server ส่ง "move_made" กลับมาแล้วค่อย setBoard
+        // (server เป็นฝ่ายอัปเดตกระดานจริง กัน desync ระหว่างผู้เล่น 2 ฝั่ง)
         return;
       }
       setSelected(null);
@@ -262,6 +261,7 @@ const Home: FC = () => {
   const myTurn = myColor !== null && turn === myColor && status === "playing" && !gameOver;
 
   const renderOverlay = () => {
+    if (wsError) return <Overlay emoji="⚠️" text="เชื่อมต่อไม่สำเร็จ" sub={wsError} />;
     if (status === "connecting") return <Overlay emoji="🔌" text="กำลังเชื่อมต่อ..." />;
     if (status === "waiting") return <Overlay emoji="⏳" text="รอคู่ต่อสู้..." sub="กำลังค้นหาคู่แข่ง" />;
     if (disconnected && status !== "over") return <Overlay emoji="❌" text="คู่ต่อสู้ออกจากเกม" sub="เกมจบลงแล้ว" />;
