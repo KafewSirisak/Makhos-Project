@@ -60,6 +60,10 @@ const LoginPage: FC = () => {
           </button>
         </form>
 
+         <div className={styles.registerWrapper}>
+          <a href="/register" className={styles.registerLink}>สมัครสมาชิก</a>
+        </div>
+
         <div className={styles.divider}>หรือเข้าสู่ระบบด้วย</div>
 
         <div className={styles.socialButtons}>

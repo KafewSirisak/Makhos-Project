@@ -8,29 +8,77 @@ import {
   countPieces, isRed, isKing,
 } from "@/app/lib/makhos";
 
+type Color = "red" | "black";
+
+// ── กติกาใหม่: เวลาและคะแนน ───────────────────────────────────────────────────
+const TURN_LIMIT = 60;          // เวลาต่อเทิร์น (วินาที)
+const TIMEOUT_GRACE_MS = 3000;  // รอข้อความ timeout จากคู่ต่อสู้ก่อนข้ามเทิร์นเอง
+
+const SCORE = {
+  CAPTURE_NORMAL: 5,            // กินหมากธรรมดา
+  CAPTURE_KING: 15,             // กินหมากคิง
+  CAPTURE_MULTI_PER_PIECE: 10,  // กินหลายตัวในตาเดียว (ต่อตัว)
+  PROMOTE_TO_KING: 20,          // เปลี่ยนหมากเป็นคิง
+  WIN_NO_PIECE_LOST: 50,        // ชนะโดยไม่เสียหมากเลย
+} as const;
+
 // ── WebSocket message types ───────────────────────────────────────────────────
 type WsMsg =
   | { type: "waiting" }
-  | { type: "matched"; color: "red" | "black"; opponentId: number; opponentName: string }
+  | { type: "matched"; color: Color; opponentId: number; opponentName: string }
   | { type: "move"; from: [number, number]; to: [number, number] }
-  | { type: "game_over"; winner: "red" | "black" }
+  | { type: "timeout"; color: Color }
+  | { type: "game_over"; winner: Color }
   | { type: "opponent_disconnected" };
+
+// ── คำนวณคะแนนของการเดิน 1 ตา (เทียบกระดานก่อน/หลัง) ─────────────────────────
+const ownerOf = (p: Piece): Color => (isRed(p) ? "red" : "black");
+
+const scoreMove = (before: Board, after: Board, move: Move, mover: Color): number => {
+  const captured: Piece[] = [];
+  for (let r = 0; r < before.length; r++) {
+    for (let c = 0; c < before[r].length; c++) {
+      const p = before[r][c];
+      if (p && ownerOf(p) !== mover && !after[r][c]) captured.push(p);
+    }
+  }
+
+  const multi = captured.length >= 2;
+  let points = 0;
+  for (const p of captured) {
+    const normalValue = multi ? SCORE.CAPTURE_MULTI_PER_PIECE : SCORE.CAPTURE_NORMAL;
+    points += isKing(p) ? SCORE.CAPTURE_KING : normalValue;
+  }
+
+  const [fr, fc] = move.path[0];
+  const [tr, tc] = move.path[move.path.length - 1];
+  const from = before[fr][fc];
+  const to = after[tr][tc];
+  if (from && to && !isKing(from) && isKing(to)) points += SCORE.PROMOTE_TO_KING;
+
+  return points;
+};
 
 // ── Main Component ────────────────────────────────────────────────────────────
 const Home: FC = () => {
   const router = useRouter();
 
   // game state
-  const [board, setBoard] = useState<Board>(createBoard());
+  const [board, setBoard] = useState<Board>(() => createBoard());
   const [selected, setSelected] = useState<[number, number] | null>(null);
   const [validMoves, setValidMoves] = useState<Move[]>([]);
-  const [turn, setTurn] = useState<"red" | "black">("red");
+  const [turn, setTurn] = useState<Color>("red");
   const [gameOver, setGameOver] = useState(false);
   const [capturedRed, setCapturedRed] = useState<Piece[]>([]);
   const [capturedBlack, setCapturedBlack] = useState<Piece[]>([]);
 
+  // score + per-turn timer
+  const [scores, setScores] = useState<Record<Color, number>>({ red: 0, black: 0 });
+  const [turnTime, setTurnTime] = useState(TURN_LIMIT);
+  const [notice, setNotice] = useState<string | null>(null);
+
   // multiplayer state
-  const [myColor, setMyColor] = useState<"red" | "black" | null>(null);
+  const [myColor, setMyColor] = useState<Color | null>(null);
   const [status, setStatus] = useState<"connecting" | "waiting" | "playing" | "over">("connecting");
   const [opponentId, setOpponentId] = useState<number | null>(null);
   const [opponentName, setOpponentName] = useState("คู่ต่อสู้");
@@ -39,12 +87,21 @@ const Home: FC = () => {
   const [disconnected, setDisconnected] = useState(false);
 
   // refs เพื่อให้ใช้ใน callback ได้โดยไม่ต้อง re-render
-  const myColorRef = useRef<"red" | "black" | null>(null);
+  const myColorRef = useRef<Color | null>(null);
   const myIdRef = useRef<number | null>(null);
   const opponentIdRef = useRef<number | null>(null);
-  const turnRef = useRef<"red" | "black">("red");
+  const turnRef = useRef<Color>("red");
+  const boardRef = useRef<Board>(board);
+  const gameOverRef = useRef(false);
+  const scoresRef = useRef<Record<Color, number>>({ red: 0, black: 0 });
+  const lostRef = useRef<Record<Color, number>>({ red: 0, black: 0 }); // จำนวนหมากที่ถูกกิน
+  const finalizedRef = useRef(false);
+  const graceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const noticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // timer
+  useEffect(() => { gameOverRef.current = gameOver; }, [gameOver]);
+
+  // timer ทั้งเกม
   const [time, setTime] = useState(0);
   useEffect(() => {
     if (status !== "playing" || gameOver) return;
@@ -55,6 +112,99 @@ const Home: FC = () => {
   const seconds = time % 60;
 
   const wsRef = useRef<WebSocket | null>(null);
+
+  // ── helpers ────────────────────────────────────────────────────────────────
+  const showNotice = useCallback((text: string) => {
+    setNotice(text);
+    if (noticeTimerRef.current) clearTimeout(noticeTimerRef.current);
+    noticeTimerRef.current = setTimeout(() => setNotice(null), 2500);
+  }, []);
+
+  const addScore = useCallback((color: Color, pts: number) => {
+    if (pts <= 0) return;
+    scoresRef.current = { ...scoresRef.current, [color]: scoresRef.current[color] + pts };
+    setScores(scoresRef.current);
+  }, []);
+
+  const switchTurn = useCallback(() => {
+    const next: Color = turnRef.current === "red" ? "black" : "red";
+    turnRef.current = next;
+    setTurn(next);
+  }, []);
+
+  // เดินหมาก 1 ตา: อัปเดตกระดาน / หมากที่ถูกกิน / คะแนน (ใช้ทั้งฝั่งเราและฝั่งคู่ต่อสู้)
+  const commitMove = useCallback((move: Move, mover: Color): Board => {
+    const before = boardRef.current;
+    const after = applyMove(before, move);
+    const victim: Color = mover === "red" ? "black" : "red";
+
+    const lost = countPieces(before)[victim] - countPieces(after)[victim];
+    if (lost > 0) {
+      if (victim === "black") setCapturedBlack(p => [...p, ...Array(lost).fill("b")]);
+      else setCapturedRed(p => [...p, ...Array(lost).fill("r")]);
+      lostRef.current = { ...lostRef.current, [victim]: lostRef.current[victim] + lost };
+    }
+
+    const pts = scoreMove(before, after, move, mover);
+    if (pts > 0) {
+      addScore(mover, pts);
+      showNotice(`${mover === myColorRef.current ? "คุณ" : "คู่ต่อสู้"} +${pts} คะแนน`);
+    }
+
+    boardRef.current = after;
+    setBoard(after);
+    return after;
+  }, [addScore, showNotice]);
+
+  // โบนัสคนชนะ (คิดครั้งเดียวต่อเกม)
+  const finalizeScores = useCallback((winner: Color) => {
+    if (finalizedRef.current) return;
+    finalizedRef.current = true;
+    if (lostRef.current[winner] === 0) addScore(winner, SCORE.WIN_NO_PIECE_LOST);
+  }, [addScore]);
+
+  // ── หมดเวลาเทิร์น ──────────────────────────────────────────────────────────
+  const handleTurnTimeout = useCallback(() => {
+    const timedOut = turnRef.current;
+
+    if (timedOut === myColorRef.current) {
+      // เทิร์นของเราหมดเวลา → ข้ามเทิร์น แล้วแจ้งคู่ต่อสู้
+      wsRef.current?.send(JSON.stringify({ type: "timeout", color: timedOut }));
+      setSelected(null);
+      setValidMoves([]);
+      showNotice("หมดเวลา! ข้ามเทิร์นของคุณ");
+      switchTurn();
+    } else {
+      // เทิร์นคู่ต่อสู้หมดเวลา → รอข้อความ timeout จากเขา ถ้าไม่มาก็ข้ามเทิร์นเอง
+      graceRef.current = setTimeout(() => {
+        if (turnRef.current === timedOut && !gameOverRef.current) {
+          showNotice("คู่ต่อสู้หมดเวลา ถึงตาคุณ");
+          switchTurn();
+        }
+      }, TIMEOUT_GRACE_MS);
+    }
+  }, [showNotice, switchTurn]);
+
+  // นับถอยหลัง 60 วินาทีต่อเทิร์น (รีเซ็ตทุกครั้งที่เปลี่ยนเทิร์น)
+  useEffect(() => {
+    if (status !== "playing" || gameOver) return;
+    const deadline = Date.now() + TURN_LIMIT * 1000;
+    setTurnTime(TURN_LIMIT);
+
+    const t = setInterval(() => {
+      const left = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+      setTurnTime(left);
+      if (left === 0) {
+        clearInterval(t);
+        handleTurnTimeout();
+      }
+    }, 250);
+
+    return () => {
+      clearInterval(t);
+      if (graceRef.current) clearTimeout(graceRef.current);
+    };
+  }, [turn, status, gameOver, handleTurnTimeout]);
 
   // ── ดึง user info ──────────────────────────────────────────────────────────
   useEffect(() => {
@@ -73,13 +223,14 @@ const Home: FC = () => {
   }, []);
 
   // ── Submit ELO ────────────────────────────────────────────────────────────
-  const submitGameResult = useCallback(async (winner: "red" | "black") => {
+  const submitGameResult = useCallback(async (winner: Color) => {
     const uid = myIdRef.current;
     const color = myColorRef.current;
     const oid = opponentIdRef.current;
     if (!uid || !color || !oid) return;
     const token = localStorage.getItem("token");
     const won = winner === color;
+    const myScore = scoresRef.current[color];
     try {
       const res = await fetch("http://localhost:8000/game/result", {
         method: "POST",
@@ -93,7 +244,9 @@ const Home: FC = () => {
       const delta: number = data.delta ?? 0;
       const sign = delta >= 0 ? "+" : "";
       setTimeout(() => {
-        router.push(`/multiplayer/result?result=${won ? "win" : "lose"}&eloDelta=${sign}${delta}`);
+        router.push(
+          `/multiplayer/result?result=${won ? "win" : "lose"}&eloDelta=${sign}${delta}&score=${myScore}`
+        );
       }, 1000);
     } catch (e) {
       console.error("[ELO] failed:", e);
@@ -108,15 +261,16 @@ const Home: FC = () => {
     const redLost = red === 0 || redMoves === 0;
     const blackLost = black === 0 || blackMoves === 0;
     if (redLost || blackLost) {
-      const winner = blackLost ? "red" : "black";
+      const winner: Color = blackLost ? "red" : "black";
       wsRef.current?.send(JSON.stringify({ type: "game_over", winner }));
+      finalizeScores(winner);
       setGameOver(true);
       setStatus("over");
       submitGameResult(winner);
       return true;
     }
     return false;
-  }, [submitGameResult]);
+  }, [submitGameResult, finalizeScores]);
 
   // ── เปิด WebSocket ─────────────────────────────────────────────────────────
   useEffect(() => {
@@ -143,40 +297,33 @@ const Home: FC = () => {
       }
 
       if (msg.type === "move") {
-        const currentTurn = turnRef.current;
-        const opColor = currentTurn === "red" ? "black" : "red";
+        // ผู้เดินคือเจ้าของเทิร์นปัจจุบัน (ต้องไม่ใช่เรา)
+        const mover = turnRef.current;
+        if (mover === myColorRef.current) return;
 
-        setBoard(prev => {
-          const allMoves = getAllMoves(prev, opColor);
-          const matched = allMoves.find(m =>
-            m.path[0][0] === msg.from[0] &&
-            m.path[0][1] === msg.from[1] &&
-            m.path[m.path.length - 1][0] === msg.to[0] &&
-            m.path[m.path.length - 1][1] === msg.to[1]
-          );
-          if (!matched) return prev;
+        const prev = boardRef.current;
+        const matched = getAllMoves(prev, mover).find(m =>
+          m.path[0][0] === msg.from[0] &&
+          m.path[0][1] === msg.from[1] &&
+          m.path[m.path.length - 1][0] === msg.to[0] &&
+          m.path[m.path.length - 1][1] === msg.to[1]
+        );
+        if (!matched) return;
 
-          const before = countPieces(prev);
-          const newBoard = applyMove(prev, matched);
-          const after = countPieces(newBoard);
+        commitMove(matched, mover);
+        switchTurn();
+      }
 
-          if (opColor === "black") {
-            const diff = before.red - after.red;
-            if (diff > 0) setCapturedRed(p => [...p, ...Array(diff).fill("r")]);
-          } else {
-            const diff = before.black - after.black;
-            if (diff > 0) setCapturedBlack(p => [...p, ...Array(diff).fill("b")]);
-          }
-
-          return newBoard;
-        });
-
-        const nextTurn = currentTurn === "red" ? "black" : "red";
-        turnRef.current = nextTurn;
-        setTurn(nextTurn);
+      if (msg.type === "timeout") {
+        // คู่ต่อสู้หมดเวลาในเทิร์นของเขา → ข้ามเทิร์น (กันซ้ำด้วยการเช็กเจ้าของเทิร์น)
+        if (msg.color !== myColorRef.current && turnRef.current === msg.color) {
+          showNotice("คู่ต่อสู้หมดเวลา ถึงตาคุณ");
+          switchTurn();
+        }
       }
 
       if (msg.type === "game_over") {
+        finalizeScores(msg.winner);
         setGameOver(true);
         setStatus("over");
         submitGameResult(msg.winner);
@@ -197,7 +344,7 @@ const Home: FC = () => {
     };
 
     return () => ws.close();
-  }, [submitGameResult]);
+  }, [submitGameResult, commitMove, switchTurn, showNotice, finalizeScores]);
 
   // ── Handle Click ──────────────────────────────────────────────────────────
   const handleClick = (row: number, col: number) => {
@@ -223,19 +370,7 @@ const Home: FC = () => {
         return tr === row && tc === col;
       });
       if (move) {
-        const before = countPieces(board);
-        const newBoard = applyMove(board, move);
-        const after = countPieces(newBoard);
-
-        if (myColor === "red") {
-          const diff = before.black - after.black;
-          if (diff > 0) setCapturedBlack(p => [...p, ...Array(diff).fill("b")]);
-        } else {
-          const diff = before.red - after.red;
-          if (diff > 0) setCapturedRed(p => [...p, ...Array(diff).fill("r")]);
-        }
-
-        setBoard(newBoard);
+        const newBoard = commitMove(move, myColor);
         setSelected(null);
         setValidMoves([]);
 
@@ -243,11 +378,7 @@ const Home: FC = () => {
         const [tr, tc] = move.path[move.path.length - 1];
         wsRef.current?.send(JSON.stringify({ type: "move", from: [fr, fc], to: [tr, tc] }));
 
-        if (!checkGameEnd(newBoard)) {
-          const nextTurn = myColor === "red" ? "black" : "red";
-          turnRef.current = nextTurn;
-          setTurn(nextTurn);
-        }
+        if (!checkGameEnd(newBoard)) switchTurn();
         return;
       }
       setSelected(null);
@@ -260,6 +391,9 @@ const Home: FC = () => {
     validMoves.some(m => m.path[m.path.length - 1][0] === r && m.path[m.path.length - 1][1] === c);
 
   const myTurn = myColor !== null && turn === myColor && status === "playing" && !gameOver;
+  const clockRunning = status === "playing" && !gameOver;
+  const secondsFor = (c: Color) => (clockRunning && turn === c ? turnTime : TURN_LIMIT);
+  const isActive = (c: Color) => clockRunning && turn === c;
 
   const renderOverlay = () => {
     if (status === "connecting") return <Overlay emoji="🔌" text="กำลังเชื่อมต่อ..." />;
@@ -268,9 +402,13 @@ const Home: FC = () => {
     return null;
   };
 
+  const opponentColor: Color = myColor === "red" ? "black" : "red";
+  const meColor: Color = myColor ?? "red";
+
   return (
     <div style={s.page}>
       {renderOverlay()}
+      {notice && <div style={s.notice}>{notice}</div>}
       <div style={s.container}>
         <CapturedBar pieces={capturedBlack} color="black" />
 
@@ -328,8 +466,24 @@ const Home: FC = () => {
         <CapturedBar pieces={capturedRed} color="red" />
       </div>
 
-      <Profile position="left" name={opponentName} id={opponentId ? `#${opponentId}` : "..."} color={myColor === "red" ? "black" : "red"} />
-      <Profile position="right" name={myName} id={myId ? `#${myId}` : "..."} color={myColor ?? "red"} />
+      <Profile
+        position="left"
+        name={opponentName}
+        id={opponentId ? `#${opponentId}` : "..."}
+        color={opponentColor}
+        score={scores[opponentColor]}
+        seconds={secondsFor(opponentColor)}
+        active={isActive(opponentColor)}
+      />
+      <Profile
+        position="right"
+        name={myName}
+        id={myId ? `#${myId}` : "..."}
+        color={meColor}
+        score={scores[meColor]}
+        seconds={secondsFor(meColor)}
+        active={isActive(meColor)}
+      />
     </div>
   );
 };
@@ -346,7 +500,7 @@ const Overlay: FC<{ emoji: string; text: string; sub?: string }> = ({ emoji, tex
 );
 
 /* ── Captured Bar ───────────────────────────────────────────────────────── */
-const CapturedBar: FC<{ pieces: Piece[]; color: "red" | "black" }> = ({ pieces, color }) => (
+const CapturedBar: FC<{ pieces: Piece[]; color: Color }> = ({ pieces, color }) => (
   <div style={s.capturedBar}>
     <span style={{ color: "#fff", fontSize: 13, marginRight: 8, opacity: 0.7 }}>
       {color === "black" ? "⚫ กินได้" : "🔴 กินได้"}
@@ -399,25 +553,46 @@ const PieceView: FC<{ piece: Piece; selected: boolean }> = ({ piece, selected })
 };
 
 /* ── Profile ─────────────────────────────────────────────────────────────── */
-const Profile: FC<{ name: string; id: string; position: "left" | "right"; color: "red" | "black" }> = ({ name, id, position, color }) => (
-  <div style={position === "left" ? s.profileLeft : s.profileRight}>
-    <div style={s.profileBox}>
-      <div style={s.avatar}>
-        <Image src="/profile.avif" alt="profile" fill style={{ objectFit: "cover", borderRadius: "50%" }} />
+const Profile: FC<{
+  name: string;
+  id: string;
+  position: "left" | "right";
+  color: Color;
+  score: number;
+  seconds: number;
+  active: boolean;
+}> = ({ name, id, position, color, score, seconds, active }) => {
+  const urgent = active && seconds <= 10;
+  return (
+    <div style={position === "left" ? s.profileLeft : s.profileRight}>
+      <div style={s.profileBox}>
+        <div style={s.avatar}>
+          <Image src="/profile.avif" alt="profile" fill style={{ objectFit: "cover", borderRadius: "50%" }} />
+          <div style={{
+            position: "absolute", bottom: 0, right: 0,
+            width: 16, height: 16, borderRadius: "50%",
+            background: color === "red" ? "#c62828" : "#111",
+            border: "2px solid #fff",
+          }} />
+        </div>
+        <div style={s.info}>
+          <div style={s.name}>{name}</div>
+          <div style={s.pid}>{id}</div>
+          <div style={s.score}>⭐ {score} คะแนน</div>
+        </div>
         <div style={{
-          position: "absolute", bottom: 0, right: 0,
-          width: 16, height: 16, borderRadius: "50%",
-          background: color === "red" ? "#c62828" : "#111",
-          border: "2px solid #fff",
-        }} />
-      </div>
-      <div style={s.info}>
-        <div style={s.name}>{name}</div>
-        <div style={s.pid}>{id}</div>
+          ...s.turnChip,
+          background: urgent ? "#c62828" : active ? "rgba(0,0,0,0.5)" : "rgba(0,0,0,0.25)",
+          border: active ? "1.5px solid #ffd54f" : "1.5px solid transparent",
+          opacity: active ? 1 : 0.55,
+        }}>
+          <span style={s.turnChipNum}>{seconds}</span>
+          <span style={s.turnChipUnit}>วิ</span>
+        </div>
       </div>
     </div>
-  </div>
-);
+  );
+};
 
 export default Home;
 
@@ -443,6 +618,15 @@ const s: Record<string, React.CSSProperties> = {
     border: "1px solid rgba(255,255,255,0.15)",
     borderRadius: 20, padding: "40px 60px",
     backdropFilter: "blur(12px)",
+  },
+  notice: {
+    position: "absolute", top: 16, left: "50%", transform: "translateX(-50%)",
+    zIndex: 40,
+    background: "rgba(0,0,0,0.75)",
+    border: "1px solid rgba(255,200,80,0.4)",
+    color: "#ffd54f", fontWeight: 700, fontSize: 15,
+    padding: "8px 20px", borderRadius: 20,
+    boxShadow: "0 4px 16px rgba(0,0,0,0.5)",
   },
   container: {
     display: "flex", flexDirection: "column",
@@ -509,4 +693,15 @@ const s: Record<string, React.CSSProperties> = {
   info: { display: "flex", flexDirection: "column" },
   name: { fontWeight: 800, color: "#fff", fontSize: 16 },
   pid: { fontSize: 12, color: "rgba(255,220,140,0.8)" },
+  score: { fontSize: 13, fontWeight: 700, color: "#ffe082", marginTop: 2 },
+  turnChip: {
+    display: "flex", alignItems: "baseline", justifyContent: "center", gap: 2,
+    minWidth: 54, padding: "6px 10px", borderRadius: 14,
+    transition: "background 0.2s, opacity 0.2s",
+  },
+  turnChipNum: {
+    color: "#fff", fontWeight: 900, fontSize: 22,
+    fontFamily: "monospace", fontVariantNumeric: "tabular-nums",
+  },
+  turnChipUnit: { color: "rgba(255,255,255,0.75)", fontSize: 12, fontWeight: 700 },
 };

@@ -95,6 +95,29 @@
   color: #f5a623;
 }
 
+/* ===== สมัครสมาชิก ===== */
+.registerWrapper {
+  text-align: center;
+  font-size: 14px;
+  color: rgba(255, 255, 255, 0.55);
+  margin-top: 2px;
+}
+
+.registerLink {
+  color: #f5a623;
+  font-weight: 700;
+  text-decoration: none;
+  margin-left: 4px;
+  transition: color 0.2s, text-shadow 0.2s;
+}
+
+.registerLink:hover {
+  color: #ffc04d;
+  text-shadow: 0 0 10px rgba(245, 166, 35, 0.5);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 /* ===== ปุ่มหลัก ===== */
 .btnPrimary {
   width: 100%;
