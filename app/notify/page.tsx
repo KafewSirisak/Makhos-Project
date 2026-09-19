@@ -61,7 +61,6 @@ const NotifyPage: FC = () => {
 
       {/* Header */}
       <div className={styles.header}>
-
         {/* ปุ่มย้อนกลับ */}
         <div className={styles.backBtn} onClick={() => router.back()}>
           <Image src="/btnre.png" fill alt="back" style={{ objectFit: "fill" }} />

@@ -1,39 +1,29 @@
 """
-MakhosAI.py — Full Makhos (Thai Checkers) Rules
-================================================
+MakhosAI.py — Minimax + RL for Thai Checkers (Makhos)
+======================================================
 Run with:  uvicorn MakhosAI:app --host 0.0.0.0 --port 3001 --reload
 
-RULES IMPLEMENTED:
-  Board:
-    • 8x8, pieces only on dark squares
-    • 8 pieces per side, placed in 2 zigzag rows
-    • Red (human) at bottom (rows 6-7), Black (AI) at top (rows 0-1)
-    • Red moves first
+HOW IT WORKS:
+  Minimax with Alpha-Beta Pruning:
+    Searches all possible moves up to a fixed depth.
+    Always picks the best move — no randomness at expert level.
+    Uses learned weights to evaluate board positions.
 
-  Normal piece:
-    • Moves 1 square diagonally FORWARD only
-    • Blocked by any piece (own or enemy) in target square
-    • Must capture if possible (mandatory capture)
-    • Captures forward only: jumps over enemy, lands 1 square past it
-    • Must chain-capture if possible (same turn, forward only)
-    • Promotes to Makhos when reaching the last row on enemy side
-
-  Makhos (promoted piece):
-    • Moves ANY number of squares diagonally (like bishop)
-    • Captures: slides to enemy, lands exactly 1 square past it
-    • Must chain-capture if possible (same turn, any diagonal direction)
-    • Stays promoted after capturing
+  RL (Temporal Difference):
+    After each real game vs human → weights nudge up (AI won) or down (AI lost).
+    Fine-tunes weights over time from real gameplay.
+    Called automatically by page.tsx after each expert game.
 
 DIFFICULTY:
-  easy   → depth=1, random_rate=0.6
-  normal → depth=2, random_rate=0.3
-  hard   → depth=3, random_rate=0.1
-  expert → depth=4, random_rate=0.0 + RL learned weights
+  easy   → depth 1, random 60%  (beatable)
+  normal → depth 2, random 30%  (medium)
+  hard   → depth 3, random 10%  (strong)
+  expert → depth 6, random  0%  (very strong, uses RL learned weights)
 
 ENDPOINTS:
   GET  /ai/turn/{level}/{player_move}?[row][col]=value...
   POST /ai/learn   { "result": "win"|"lose"|"draw" }
-  POST /ai/train?games=50
+  POST /ai/train?games=20
   GET  /ai/weights
   POST /ai/weights/reset
   GET  /
@@ -48,7 +38,7 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-app = FastAPI(title="MakhosAI", version="4.0.0")
+app = FastAPI(title="MakhosAI", version="8.0.0")
 
 app.add_middleware(
     CORSMiddleware,
@@ -61,35 +51,65 @@ app.add_middleware(
 #  CONSTANTS
 # =============================================================================
 EMPTY      = 0
-RED        = 1   # human — bottom, moves up (row decreases)
-BLACK      = 2   # AI    — top,    moves down (row increases)
-RED_KING   = 3   # makhos for red
-BLACK_KING = 4   # makhos for black
+RED        = 1   # human — bottom, moves UP
+BLACK      = 2   # AI    — top,    moves DOWN
+RED_KING   = 3
+BLACK_KING = 4
 
 WEIGHTS_FILE   = "weights.json"
-LEARNING_RATE  = 0.05
+LEARNING_RATE  = 0.03
 MAX_GAME_MOVES = 300
 
+# =============================================================================
+#  DIFFICULTY SETTINGS
+# =============================================================================
 DIFFICULTY = {
-    "easy":   {"depth": 1, "random_rate": 0.6},
-    "normal": {"depth": 2, "random_rate": 0.3},
-    "hard":   {"depth": 3, "random_rate": 0.1},
-    "expert": {"depth": 4, "random_rate": 0.0},
+    "easy":   {"depth": 3, "random_rate": 0.0},
+    "normal": {"depth": 5, "random_rate": 0.0},
+    "hard":   {"depth": 7, "random_rate": 0.0},
+    "expert": {"depth": 9, "random_rate": 0.0},  # full depth, no random, RL weights
 }
 
+# =============================================================================
+#  RL WEIGHTS  (expert only — learned from real games)
+# =============================================================================
 DEFAULT_WEIGHTS = {
     "piece_value":    10.0,
-    "king_value":     18.0,
-    "advance":         1.0,
-    "center_col":      0.5,
-    "mobility":        0.3,
-    "edge_penalty":   -0.4,
-    "capture_bonus":   5.0,
+    "king_value":     20.0,
+    "advance":         1.5,
+    "center_col":      0.8,
+    "mobility":        0.5,
+    "edge_penalty":   -0.6,
+    "capture_bonus":   6.0,
 }
 
-# =============================================================================
-#  WEIGHTS  (expert RL only)
-# =============================================================================
+# Wide clamps — plenty of room to learn
+WEIGHT_CLAMPS = {
+    "piece_value":   (3.0,   500.0),
+    "king_value":    (5.0,   1000.0),
+    "advance":       (0.05,  100.0),
+    "center_col":    (0.0,   50.0),
+    "mobility":      (0.0,   50.0),
+    "edge_penalty":  (-100.0, -0.05),
+    "capture_bonus": (0.5,   500.0),
+}
+
+def clamp_weights(w: dict) -> dict:
+    new_w = w.copy()
+    for key, (lo, hi) in WEIGHT_CLAMPS.items():
+        if key in new_w:
+            new_w[key] = max(lo, min(hi, new_w[key]))
+    return new_w
+
+def weights_are_maxed(w: dict) -> bool:
+    maxed = 0
+    for key, (lo, hi) in WEIGHT_CLAMPS.items():
+        val = w.get(key, 0)
+        if key == "edge_penalty":
+            if abs(val - lo) < 0.5: maxed += 1
+        else:
+            if abs(val - hi) < 1.0: maxed += 1
+    return maxed >= 5
 
 def load_weights() -> dict:
     if os.path.exists(WEIGHTS_FILE):
@@ -98,7 +118,12 @@ def load_weights() -> dict:
                 saved = json.load(f)
             w = DEFAULT_WEIGHTS.copy()
             w.update(saved)
-            print(f"[Expert] Loaded weights: {w}")
+            if weights_are_maxed(w):
+                print("[Expert] ⚠️  Weights maxed out — resetting to defaults.")
+                w = DEFAULT_WEIGHTS.copy()
+                save_weights(w)
+            else:
+                print(f"[Expert] Loaded weights: {w}")
             return w
         except Exception as e:
             print(f"[Expert] Could not load weights ({e}), using defaults.")
@@ -107,7 +132,7 @@ def load_weights() -> dict:
 def save_weights(w: dict):
     with open(WEIGHTS_FILE, "w") as f:
         json.dump(w, f, indent=2)
-    print(f"[Expert] Weights saved: {w}")
+    print(f"[Expert] Saved: {w}")
 
 expert_weights: dict = load_weights()
 
@@ -116,10 +141,7 @@ expert_weights: dict = load_weights()
 # =============================================================================
 
 def parse_board(query_params: dict) -> list[list[int]]:
-    """
-    Parse query params [row][col]=value into 8x8 board.
-    Values: 0=empty, 1=red, 2=black, 3=red_king, 4=black_king
-    """
+    """Parse query params [row][col]=value into 8x8 board."""
     board = [[EMPTY] * 8 for _ in range(8)]
     for key, val in query_params.items():
         try:
@@ -131,215 +153,113 @@ def parse_board(query_params: dict) -> list[list[int]]:
             pass
     return board
 
-def board_is_valid(board: list[list[int]]) -> bool:
-    return len(board) == 8 and all(len(r) == 8 for r in board)
+def board_is_valid(b: list) -> bool:
+    return len(b) == 8 and all(len(r) == 8 for r in b)
 
-def is_red(cell: int) -> bool:
-    return cell in (RED, RED_KING)
-
-def is_black(cell: int) -> bool:
-    return cell in (BLACK, BLACK_KING)
-
-def is_king(cell: int) -> bool:
-    return cell in (RED_KING, BLACK_KING)
+def is_red(c: int) -> bool:    return c in (RED, RED_KING)
+def is_black(c: int) -> bool:  return c in (BLACK, BLACK_KING)
+def is_king(c: int) -> bool:   return c in (RED_KING, BLACK_KING)
 
 def is_same_side(a: int, b: int) -> bool:
-    if a == EMPTY or b == EMPTY:
-        return False
+    if a == EMPTY or b == EMPTY: return False
     return (is_red(a) and is_red(b)) or (is_black(a) and is_black(b))
 
 def is_enemy(a: int, b: int) -> bool:
-    if a == EMPTY or b == EMPTY:
-        return False
+    if a == EMPTY or b == EMPTY: return False
     return (is_red(a) and is_black(b)) or (is_black(a) and is_red(b))
 
-def count_pieces(board: list[list[int]]) -> tuple[int, int]:
-    """Returns (red_count, black_count) including kings."""
+def count_pieces(board: list) -> tuple:
     red = sum(1 for r in board for c in r if is_red(c))
     blk = sum(1 for r in board for c in r if is_black(c))
     return red, blk
 
-def apply_promotion(board: list[list[int]]) -> list[list[int]]:
-    """Promote pieces that reached the last row."""
-    for c in range(8):
-        if board[0][c] == RED:
-            board[0][c] = RED_KING    # red reaches row 0
-        if board[7][c] == BLACK:
-            board[7][c] = BLACK_KING  # black reaches row 7
-    return board
-
-def initial_board() -> list[list[int]]:
-    """
-    Makhos starting position — 8 pieces each on dark squares in 2 rows.
-    Black: rows 0-1 (top),  Red: rows 6-7 (bottom)
-    Dark squares: (row+col) % 2 == 1
-    """
-    board = [[EMPTY] * 8 for _ in range(8)]
+def initial_board() -> list:
+    """Standard Makhos starting position."""
+    b = [[EMPTY] * 8 for _ in range(8)]
     for col in range(8):
-        if (0 + col) % 2 == 1: board[0][col] = BLACK
-        if (1 + col) % 2 == 1: board[1][col] = BLACK
-        if (6 + col) % 2 == 1: board[6][col] = RED
-        if (7 + col) % 2 == 1: board[7][col] = RED
-    return board
+        if (0 + col) % 2 == 1: b[0][col] = BLACK
+        if (1 + col) % 2 == 1: b[1][col] = BLACK
+        if (6 + col) % 2 == 1: b[6][col] = RED
+        if (7 + col) % 2 == 1: b[7][col] = RED
+    return b
 
 # =============================================================================
-#  MOVE GENERATION
-#
-#  A "move" is a full turn — it may include multiple captures in one turn.
-#  Structure:
-#    {
-#      "path":     [[r0,c0], [r1,c1], ...],  # squares visited (start + all landings)
-#      "captures": [[r,c], ...],              # all enemy squares removed
-#      "is_king":  bool                       # did piece become king during this move?
-#    }
+#  MOVE GENERATION  (full Makhos rules)
 # =============================================================================
 
-def get_normal_captures(
-    board: list[list[int]],
-    r: int, c: int,
-    piece: int,
-    captured_so_far: list,
-) -> list[list]:
-    """
-    Recursively find all forward-capture chains for a NORMAL piece.
-    Returns list of capture sequences: each is a list of [midR, midC] captured.
-    """
+def get_normal_captures(board, r, c, piece, captured):
     forward = 1 if is_black(piece) else -1
     found = []
-
     for dc in [-1, 1]:
-        mr, mc = r + forward, c + dc       # enemy square
-        lr, lc = r + 2*forward, c + 2*dc   # landing square
-
-        if not (0 <= lr < 8 and 0 <= lc < 8):
-            continue
-        if [mr, mc] in captured_so_far:
-            continue
-        if not is_enemy(piece, board[mr][mc]):
-            continue
-        if board[lr][lc] != EMPTY:
-            continue
-
-        # Simulate capture
-        new_captured = captured_so_far + [[mr, mc]]
-
-        # Check if this landing causes promotion — if so, stop chain
+        mr, mc = r + forward, c + dc
+        lr, lc = r + 2 * forward, c + 2 * dc
+        if not (0 <= lr < 8 and 0 <= lc < 8): continue
+        if [mr, mc] in captured: continue
+        if not is_enemy(piece, board[mr][mc]): continue
+        if board[lr][lc] != EMPTY: continue
+        new_cap = captured + [[mr, mc]]
         promotes = (lr == 0 and is_red(piece)) or (lr == 7 and is_black(piece))
         if promotes:
-            found.append(new_captured)
+            found.append(new_cap)
             continue
-
-        # Try to continue chain from landing square
-        further = get_normal_captures(board, lr, lc, piece, new_captured)
-        if further:
-            found.extend(further)
-        else:
-            found.append(new_captured)
-
+        further = get_normal_captures(board, lr, lc, piece, new_cap)
+        found.extend(further) if further else found.append(new_cap)
     return found
 
-def get_king_captures(
-    board: list[list[int]],
-    r: int, c: int,
-    piece: int,
-    captured_so_far: list,
-    came_from_dir: Optional[tuple],
-) -> list[list]:
-    """
-    Recursively find all capture chains for a MAKHOS (king) piece.
-    King can capture in ALL 4 diagonal directions.
-    After capturing, lands exactly 1 square past the enemy.
-    """
+def get_king_captures(board, r, c, piece, captured):
     found = []
-
     for dr in [-1, 1]:
         for dc in [-1, 1]:
-            # Slide along this diagonal to find an enemy
             dist = 1
             while True:
-                mr, mc = r + dr*dist, c + dc*dist
-                if not (0 <= mr < 8 and 0 <= mc < 8):
-                    break
+                mr, mc = r + dr * dist, c + dc * dist
+                if not (0 <= mr < 8 and 0 <= mc < 8): break
                 cell = board[mr][mc]
-
-                if cell == EMPTY:
-                    dist += 1
-                    continue
-
-                if is_same_side(piece, cell):
-                    break  # blocked by own piece
-
+                if cell == EMPTY: dist += 1; continue
+                if is_same_side(piece, cell): break
                 if is_enemy(piece, cell):
-                    if [mr, mc] in captured_so_far:
-                        break  # already captured this one
-
-                    # Landing square is exactly 1 past the enemy
+                    if [mr, mc] in captured: break
                     lr, lc = mr + dr, mc + dc
-                    if not (0 <= lr < 8 and 0 <= lc < 8):
-                        break
-                    if board[lr][lc] != EMPTY:
-                        break
-
-                    new_captured = captured_so_far + [[mr, mc]]
-                    further = get_king_captures(board, lr, lc, piece, new_captured, (dr, dc))
-                    if further:
-                        found.extend(further)
-                    else:
-                        found.append(new_captured)
-                    break  # can't pass over the captured piece
-
+                    if not (0 <= lr < 8 and 0 <= lc < 8): break
+                    if board[lr][lc] != EMPTY: break
+                    new_cap = captured + [[mr, mc]]
+                    further = get_king_captures(board, lr, lc, piece, new_cap)
+                    found.extend(further) if further else found.append(new_cap)
+                    break
                 break
-
     return found
 
-def build_moves_from_captures(
-    board: list[list[int]],
-    r: int, c: int,
-    piece: int,
-    capture_chains: list[list],
-) -> list[dict]:
-    """
-    Convert capture chains into full move objects with path + final board position.
-    """
+def build_moves(board, r, c, piece, chains):
     moves = []
-    forward = 1 if is_black(piece) else -1
-    is_k = is_king(piece)
-
-    for chain in capture_chains:
-        # Replay the chain to find the path of landing squares
+    for chain in chains:
         path = [[r, c]]
         cr, cc = r, c
         for cap in chain:
             mr, mc = cap
-            if is_k:
-                # King lands 1 past the captured piece in the same direction
+            if is_king(piece):
                 dr = 1 if mr > cr else -1
                 dc = 1 if mc > cc else -1
                 lr, lc = mr + dr, mc + dc
             else:
-                dr_step = mr - cr
-                dc_step = mc - cc
-                lr, lc = cr + 2*dr_step, cc + 2*dc_step
+                dr_s, dc_s = mr - cr, mc - cc
+                lr, lc = cr + 2 * dr_s, cc + 2 * dc_s
             path.append([lr, lc])
             cr, cc = lr, lc
-
-        final_r, final_c = path[-1]
+        final_r, _ = path[-1]
         promotes = (final_r == 0 and is_red(piece)) or (final_r == 7 and is_black(piece))
-
         moves.append({
             "path":     path,
             "captures": chain,
-            "is_king":  is_k or promotes,
+            "is_king":  is_king(piece) or promotes,
         })
     return moves
 
-def get_all_moves(board: list[list[int]], player: int) -> list[dict]:
+def get_all_moves(board: list, player: int) -> list:
     """
-    Returns all legal moves for player (RED or BLACK).
-    If any capture is available, ONLY capture moves are returned (mandatory).
+    Returns all legal moves for player.
+    Captures are mandatory — if any exist only captures returned.
     """
-    capture_moves = []
-    regular_moves = []
+    captures, regulars = [], []
 
     for r in range(8):
         for c in range(8):
@@ -348,114 +268,108 @@ def get_all_moves(board: list[list[int]], player: int) -> list[dict]:
             if player == BLACK and not is_black(piece): continue
 
             if is_king(piece):
-                # ── Makhos captures ──────────────────────────────────────────
-                chains = get_king_captures(board, r, c, piece, [], None)
+                # King captures
+                chains = get_king_captures(board, r, c, piece, [])
                 if chains:
-                    capture_moves.extend(build_moves_from_captures(board, r, c, piece, chains))
-
-                # ── Makhos regular moves (slide any distance) ────────────────
+                    captures.extend(build_moves(board, r, c, piece, chains))
+                # King regular moves (slide any distance)
                 for dr in [-1, 1]:
                     for dc in [-1, 1]:
                         dist = 1
                         while True:
-                            nr, nc = r + dr*dist, c + dc*dist
+                            nr, nc = r + dr * dist, c + dc * dist
                             if not (0 <= nr < 8 and 0 <= nc < 8): break
                             if board[nr][nc] != EMPTY: break
-                            regular_moves.append({
+                            regulars.append({
                                 "path":     [[r, c], [nr, nc]],
                                 "captures": [],
                                 "is_king":  True,
                             })
                             dist += 1
-
             else:
-                # ── Normal captures (forward only) ───────────────────────────
+                # Normal captures (forward only)
                 chains = get_normal_captures(board, r, c, piece, [])
                 if chains:
-                    capture_moves.extend(build_moves_from_captures(board, r, c, piece, chains))
-
-                # ── Normal regular moves (1 square forward) ──────────────────
-                forward = 1 if is_black(piece) else -1
+                    captures.extend(build_moves(board, r, c, piece, chains))
+                # Normal regular moves (1 square forward)
+                fwd = 1 if is_black(piece) else -1
                 for dc in [-1, 1]:
-                    nr, nc = r + forward, c + dc
+                    nr, nc = r + fwd, c + dc
                     if 0 <= nr < 8 and 0 <= nc < 8 and board[nr][nc] == EMPTY:
                         promotes = (nr == 0 and is_red(piece)) or (nr == 7 and is_black(piece))
-                        regular_moves.append({
+                        regulars.append({
                             "path":     [[r, c], [nr, nc]],
                             "captures": [],
                             "is_king":  promotes,
                         })
 
-    return capture_moves if capture_moves else regular_moves
+    return captures if captures else regulars
 
-def apply_move(board: list[list[int]], move: dict) -> list[list[int]]:
-    """Apply a move to the board and return the new board state."""
+def apply_move(board: list, move: dict) -> list:
+    """Apply move to board and return new board (does not mutate original)."""
     nb = copy.deepcopy(board)
-    path = move["path"]
-    fr, fc = path[0]
-    tr, tc = path[-1]
+    fr, fc = move["path"][0]
+    tr, tc = move["path"][-1]
     piece = nb[fr][fc]
-
-    # Move piece
-    nb[tr][tc] = piece
+    nb[tr][tc] = (RED_KING if is_red(piece) else BLACK_KING) if move["is_king"] else piece
     nb[fr][fc] = EMPTY
-
-    # Remove captured pieces
     for cap in move["captures"]:
         nb[cap[0]][cap[1]] = EMPTY
-
-    # Promote if needed
-    if move["is_king"]:
-        nb[tr][tc] = RED_KING if is_red(piece) else BLACK_KING
-
     return nb
 
 # =============================================================================
 #  EVALUATION FUNCTIONS
+#
+#  simple_evaluate  → fixed weights, used for easy/normal/hard
+#  weighted_evaluate → learned weights, used for expert only
 # =============================================================================
 
-def simple_evaluate(board: list[list[int]]) -> float:
-    """Fixed weights for easy/normal/hard."""
+def simple_evaluate(board: list) -> float:
+    """Fixed evaluation for easy/normal/hard — no learning."""
     score = 0.0
     for r in range(8):
         for c in range(8):
             cell = board[r][c]
             if cell == EMPTY: continue
             sign = 1.0 if is_black(cell) else -1.0
-
-            if is_king(cell):
-                score += sign * 18.0
-            else:
-                score += sign * 10.0
-                advance = (7 - r) if is_black(cell) else r
-                score += sign * advance
-                if 2 <= c <= 5: score += sign * 0.5
-
+            # Piece value
+            score += sign * (18.0 if is_king(cell) else 10.0)
+            # Advancement bonus
+            if not is_king(cell):
+                adv = (7 - r) if is_black(cell) else r
+                score += sign * adv
+            # Center bonus
+            if 2 <= c <= 5:
+                score += sign * 0.5
     return score
 
-def weighted_evaluate(board: list[list[int]], w: dict) -> float:
-    """Learned weights for expert."""
+def weighted_evaluate(board: list, w: dict) -> float:
+    """Learned weighted evaluation for expert."""
     score = 0.0
     for r in range(8):
         for c in range(8):
             cell = board[r][c]
             if cell == EMPTY: continue
             sign = 1.0 if is_black(cell) else -1.0
+            # Piece value
+            score += sign * (w["king_value"] if is_king(cell) else w["piece_value"])
+            # Advancement
+            if not is_king(cell):
+                adv = (7 - r) if is_black(cell) else r
+                score += sign * w["advance"] * adv
+            # Center control
+            if 2 <= c <= 5:
+                score += sign * w["center_col"]
+            # Edge penalty
+            if c in (0, 7):
+                score += sign * w["edge_penalty"]
 
-            if is_king(cell):
-                score += sign * w["king_value"]
-            else:
-                score += sign * w["piece_value"]
-                advance = (7 - r) if is_black(cell) else r
-                score += sign * w["advance"] * advance
-
-            if 2 <= c <= 5: score += sign * w["center_col"]
-            if c == 0 or c == 7: score += sign * w["edge_penalty"]
-
+    # Mobility bonus (more moves = more options = better)
     black_moves = len(get_all_moves(board, BLACK))
     red_moves   = len(get_all_moves(board, RED))
     score += w["mobility"] * (black_moves - red_moves)
 
+    # Capture opportunity bonus
     black_caps = sum(1 for m in get_all_moves(board, BLACK) if m["captures"])
     red_caps   = sum(1 for m in get_all_moves(board, RED)   if m["captures"])
     score += w["capture_bonus"] * (black_caps - red_caps)
@@ -467,21 +381,34 @@ def weighted_evaluate(board: list[list[int]], w: dict) -> float:
 # =============================================================================
 
 def minimax(
-    board: list[list[int]],
-    depth: int,
-    alpha: float,
-    beta: float,
-    maximizing: bool,
-    eval_fn,
+    board:       list,
+    depth:       int,
+    alpha:       float,
+    beta:        float,
+    maximizing:  bool,
+    eval_fn,            # callable: board → float
 ) -> float:
-    red_count, blk_count = count_pieces(board)
-    if blk_count == 0: return -100000.0
-    if red_count == 0: return +100000.0
-    if depth == 0:     return eval_fn(board)
+    """
+    Minimax algorithm with alpha-beta pruning.
+
+    maximizing=True  → BLACK's turn (AI wants highest score)
+    maximizing=False → RED's turn   (human wants lowest score)
+
+    Alpha-beta pruning skips branches that cannot affect the result.
+    This makes depth 6 practical without searching all 8^6 positions.
+    """
+    red, blk = count_pieces(board)
+
+    # Terminal states
+    if blk == 0: return -100000.0   # all black pieces gone → AI lost
+    if red == 0: return +100000.0   # all red pieces gone   → AI won
+    if depth == 0: return eval_fn(board)  # depth limit → evaluate
 
     player = BLACK if maximizing else RED
     moves  = get_all_moves(board, player)
+
     if not moves:
+        # No moves = loss for current player
         return -100000.0 if maximizing else +100000.0
 
     if maximizing:
@@ -490,7 +417,7 @@ def minimax(
             val  = minimax(apply_move(board, move), depth-1, alpha, beta, False, eval_fn)
             best = max(best, val)
             alpha = max(alpha, val)
-            if beta <= alpha: break
+            if beta <= alpha: break  # beta cutoff — prune remaining branches
         return best
     else:
         best = +999999.0
@@ -498,72 +425,91 @@ def minimax(
             val  = minimax(apply_move(board, move), depth-1, alpha, beta, True, eval_fn)
             best = min(best, val)
             beta = min(beta, val)
-            if beta <= alpha: break
+            if beta <= alpha: break  # alpha cutoff — prune remaining branches
         return best
 
 def pick_move(
-    board: list[list[int]],
-    depth: int,
+    board:       list,
+    depth:       int,
     random_rate: float,
     eval_fn,
 ) -> Optional[dict]:
+    """
+    Pick the best move for BLACK using minimax.
+    random_rate > 0 → occasionally pick random move (for easy/normal/hard).
+    """
     moves = get_all_moves(board, BLACK)
     if not moves: return None
 
+    # Lower difficulties: sometimes make a deliberate mistake
     if random_rate > 0 and random.random() < random_rate:
         return random.choice(moves)
 
+    # Find best move via minimax
     best, best_val = None, -999999.0
     for move in moves:
-        val = minimax(apply_move(board, move), depth-1, -999999.0, +999999.0, False, eval_fn)
+        val = minimax(
+            apply_move(board, move),
+            depth - 1, -999999.0, +999999.0,
+            False, eval_fn
+        )
         if val > best_val:
             best_val, best = val, move
+
     return best
 
 # =============================================================================
-#  RL WEIGHT UPDATE  (expert only)
+#  RL WEIGHT UPDATE
+#  Called after each real game ends.
+#  AI won  → increase weights (strategy worked, do more of it)
+#  AI lost → decrease weights (strategy failed, do less of it)
 # =============================================================================
 
-def update_weights(w: dict, ai_won: bool) -> dict:
-    new_w = w.copy()
+def rl_update(w: dict, ai_won: bool) -> dict:
+    """
+    TD-style weight update:
+      new_weight = old_weight + direction * learning_rate * |old_weight|
+
+    Using |old_weight| means bigger weights change more — keeps proportions stable.
+    direction = +1 if AI won, -1 if AI lost.
+    """
+    new_w     = w.copy()
     direction = 1.0 if ai_won else -1.0
     for key in new_w:
         new_w[key] += direction * LEARNING_RATE * abs(new_w[key])
-    new_w["piece_value"]   = max(5.0,  min(30.0,  new_w["piece_value"]))
-    new_w["king_value"]    = max(10.0, min(50.0,  new_w["king_value"]))
-    new_w["advance"]       = max(0.1,  min(5.0,   new_w["advance"]))
-    new_w["center_col"]    = max(0.0,  min(3.0,   new_w["center_col"]))
-    new_w["mobility"]      = max(0.0,  min(3.0,   new_w["mobility"]))
-    new_w["edge_penalty"]  = min(-0.1, max(-5.0,  new_w["edge_penalty"]))
-    new_w["capture_bonus"] = max(1.0,  min(20.0,  new_w["capture_bonus"]))
-    return new_w
+    return clamp_weights(new_w)
 
-def self_play_game(w: dict, depth: int = 3) -> str:
-    board  = initial_board()
-    turn   = RED
-    eval_fn = lambda b: weighted_evaluate(b, w)
+# =============================================================================
+#  RL SELF-PLAY TRAINING
+#  AI plays against itself to generate training data.
+#  Black uses full minimax, Red uses slightly weaker minimax for variety.
+# =============================================================================
+
+def self_play_game(w: dict) -> str:
+    """Play one self-play game. Returns 'black' | 'red' | 'draw'."""
+    board = initial_board()
+    turn  = RED  # red moves first
 
     for _ in range(MAX_GAME_MOVES):
-        red_count, blk_count = count_pieces(board)
-        if red_count == 0: return "black"
-        if blk_count == 0: return "red"
+        red, blk = count_pieces(board)
+        if red == 0: return "black"
+        if blk == 0: return "red"
 
         moves = get_all_moves(board, turn)
         if not moves:
             return "black" if turn == RED else "red"
 
+        eval_fn = lambda b: weighted_evaluate(b, w)
+
         if turn == BLACK:
-            move = pick_move(board, depth, 0.0, eval_fn) or random.choice(moves)
+            # AI uses full depth 4 minimax
+            move = pick_move(board, depth=4, random_rate=0.0, eval_fn=eval_fn)
         else:
-            if random.random() < 0.6:
-                best_r, best_rv = None, +999999.0
-                for m in moves:
-                    val = minimax(apply_move(board, m), depth-1, -999999.0, +999999.0, True, eval_fn)
-                    if val < best_rv:
-                        best_rv, best_r = val, m
-                move = best_r or random.choice(moves)
-            else:
-                move = random.choice(moves)
+            # Opponent uses depth 3 + 20% random for variety
+            move = pick_move(board, depth=3, random_rate=0.2, eval_fn=eval_fn)
+
+        if move is None:
+            move = random.choice(moves)
 
         board = apply_move(board, move)
         turn  = RED if turn == BLACK else BLACK
@@ -571,22 +517,29 @@ def self_play_game(w: dict, depth: int = 3) -> str:
     return "draw"
 
 def run_self_play(num_games: int):
+    """Background task: run N self-play games and update weights."""
     global expert_weights
     wins = losses = draws = 0
+
     for i in range(num_games):
+        print(f"[RL] Game {i+1}/{num_games} starting...")
         result = self_play_game(expert_weights)
+
         if result == "black":
-            expert_weights = update_weights(expert_weights, ai_won=True)
+            expert_weights = rl_update(expert_weights, ai_won=True)
             wins += 1
         elif result == "red":
-            expert_weights = update_weights(expert_weights, ai_won=False)
+            expert_weights = rl_update(expert_weights, ai_won=False)
             losses += 1
         else:
             draws += 1
-        if (i + 1) % 10 == 0:
-            print(f"[Train] {i+1}/{num_games} W:{wins} L:{losses} D:{draws} | {expert_weights}")
+
+        print(f"[RL] Game {i+1} → {result} | W:{wins} L:{losses} D:{draws}")
+        print(f"[RL] Weights: {expert_weights}")
+
     save_weights(expert_weights)
-    print(f"[Train] Done! W:{wins} L:{losses} D:{draws}")
+    print(f"[RL] ✅ Done! W:{wins} L:{losses} D:{draws}")
+    print(f"[RL] Final weights: {expert_weights}")
 
 # =============================================================================
 #  API ENDPOINTS
@@ -600,33 +553,35 @@ async def ai_turn(level: str, player_move: str, request: Request):
     """
     if level not in DIFFICULTY:
         raise HTTPException(status_code=400,
-            detail=f"Unknown level. Use: easy, normal, hard, expert")
+            detail="Unknown level. Use: easy, normal, hard, expert")
 
     if len(player_move) != 4 or not player_move.isdigit():
         raise HTTPException(status_code=400,
             detail="player_move must be 4 digits: fromRow fromCol toRow toCol")
 
-    settings    = DIFFICULTY[level]
-    depth       = settings["depth"]
-    random_rate = settings["random_rate"]
-    eval_fn     = (lambda b: weighted_evaluate(b, expert_weights)) if level == "expert" else simple_evaluate
+    cfg = DIFFICULTY[level]
 
     player_last_move = {
         "from": [int(player_move[0]), int(player_move[1])],
         "to":   [int(player_move[2]), int(player_move[3])],
     }
 
-    params = dict(request.query_params)
-    board  = parse_board(params)
-
+    board = parse_board(dict(request.query_params))
     if not board_is_valid(board):
         raise HTTPException(status_code=400, detail="Invalid board in query params")
 
-    red_count, blk_count = count_pieces(board)
-    if red_count == 0 or blk_count == 0:
+    red, blk = count_pieces(board)
+    if red == 0 or blk == 0:
         raise HTTPException(status_code=400, detail="Game already over")
 
-    move = pick_move(board, depth, random_rate, eval_fn)
+    # Expert uses learned weights, others use fixed evaluation
+    is_expert = (level == "expert")
+    if is_expert:
+        eval_fn = lambda b: weighted_evaluate(b, expert_weights)
+    else:
+        eval_fn = simple_evaluate
+
+    move = pick_move(board, cfg["depth"], cfg["random_rate"], eval_fn)
     if move is None:
         raise HTTPException(status_code=200, detail="AI has no moves — AI loses")
 
@@ -642,49 +597,97 @@ async def ai_turn(level: str, player_move: str, request: Request):
         },
         "board": new_board,
     }
-    if level == "expert":
+    if is_expert:
         response["weights"] = expert_weights
+
     return response
 
 
+# ── RL from real game ─────────────────────────────────────────────────────────
 class LearnRequest(BaseModel):
     result: str
 
 @app.post("/ai/learn")
 async def ai_learn(body: LearnRequest):
+    """
+    POST /ai/learn  { "result": "win" | "lose" | "draw" }
+    Called automatically by expert page.tsx after each game.
+    win  = AI (Black) won
+    lose = AI (Black) lost
+    """
     global expert_weights
     if body.result not in ("win", "lose", "draw"):
-        raise HTTPException(status_code=400, detail="result must be 'win', 'lose', or 'draw'")
+        raise HTTPException(status_code=400,
+            detail="result must be 'win', 'lose', or 'draw'")
+
     old = expert_weights.copy()
     if body.result == "win":
-        expert_weights = update_weights(expert_weights, ai_won=True)
+        expert_weights = rl_update(expert_weights, ai_won=True)
     elif body.result == "lose":
-        expert_weights = update_weights(expert_weights, ai_won=False)
+        expert_weights = rl_update(expert_weights, ai_won=False)
+    # draw → no change
+
     save_weights(expert_weights)
-    return {"message": f"Expert weights updated after '{body.result}'", "old": old, "new": expert_weights}
+    return {
+        "message":     f"RL update after '{body.result}'",
+        "old_weights": old,
+        "new_weights": expert_weights,
+    }
 
 
+# ── RL Self-play training ─────────────────────────────────────────────────────
 @app.post("/ai/train")
-async def ai_train(background_tasks: BackgroundTasks, games: int = 50):
-    if not (1 <= games <= 1000):
-        raise HTTPException(status_code=400, detail="games must be 1–1000")
+async def ai_train(background_tasks: BackgroundTasks, games: int = 20):
+    """
+    POST /ai/train?games=20
+    Runs self-play training in background. Each game ~10-30 sec on your PC.
+    games=20  → ~5-10 min
+    games=100 → ~25-50 min
+    games=500 → ~2-4 hours (leave overnight)
+    """
+    if not (1 <= games <= 10000):
+        raise HTTPException(status_code=400, detail="games must be 1–10000")
+
     background_tasks.add_task(run_self_play, games)
-    return {"message": f"Training started: {games} games", "current_weights": expert_weights}
+    return {
+        "message":         f"RL self-play started: {games} games",
+        "current_weights": expert_weights,
+        "estimate":        f"~{games * 20 // 60} min on your PC",
+    }
 
 
+# ── View weights ──────────────────────────────────────────────────────────────
 @app.get("/ai/weights")
 def get_weights():
-    return {"weights": expert_weights, "saved_to": WEIGHTS_FILE}
+    return {
+        "weights":   expert_weights,
+        "saved_to":  WEIGHTS_FILE,
+        "are_maxed": weights_are_maxed(expert_weights),
+    }
 
 
+# ── Reset weights ─────────────────────────────────────────────────────────────
 @app.post("/ai/weights/reset")
 def reset_weights():
     global expert_weights
     expert_weights = DEFAULT_WEIGHTS.copy()
     save_weights(expert_weights)
-    return {"message": "Weights reset", "weights": expert_weights}
+    return {"message": "✅ Weights reset to defaults", "weights": expert_weights}
 
 
+# ── Health check ──────────────────────────────────────────────────────────────
 @app.get("/")
 def root():
-    return {"status": "MakhosAI v4", "port": os.getenv("PORT"), "difficulties": DIFFICULTY}
+    return {
+        "status":          "MakhosAI v8 — Minimax + RL",
+        "port":            3001,
+        "difficulties":    DIFFICULTY,
+        "expert_weights":  expert_weights,
+        "endpoints": {
+            "game":    "GET  /ai/turn/{level}/{move}?board...",
+            "learn":   "POST /ai/learn {result}",
+            "train":   "POST /ai/train?games=20",
+            "weights": "GET  /ai/weights",
+            "reset":   "POST /ai/weights/reset",
+        }
+    }

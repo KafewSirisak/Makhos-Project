@@ -13,6 +13,7 @@ import (
 	"github.com/gofiber/fiber/v3/middleware/cors"
 	"github.com/gofiber/fiber/v3/middleware/static"
 	"github.com/golang-jwt/jwt/v5"
+	"github.com/google/uuid"
 	"github.com/joho/godotenv"
 	"golang.org/x/crypto/bcrypt"
 )
@@ -70,7 +71,7 @@ func main() {
 	app.Use("/app", static.New("./app"))
 
 	database.ConnectDB()
-	database.DB.AutoMigrate(&database.User{}, &database.GameResult{}, &database.Feedback{})
+	database.DB.AutoMigrate(&database.User{}, &database.GameResult{}, &database.Feedback{}, &database.GameStats{})
 
 	// ── Auth ──────────────────────────────────────────────────────────────────
 
@@ -232,6 +233,61 @@ func main() {
 			"oldElo":  oldElo,
 			"newElo":  newElo,
 			"delta":   delta,
+		})
+	})
+
+	// POST /game/stats — บันทึกสถิติละเอียดต่อเกม (เวลาที่ใช้, จำนวนหมากที่กิน, combo ฯลฯ)
+	app.Post("/game/stats", func(c fiber.Ctx) error {
+		type Body struct {
+			UserID         uint    `json:"userId"`
+			OpponentID     uint    `json:"opponentId"`
+			Won            string  `json:"won"` // "win" | "lose" | "draw"
+			TotalTime      int     `json:"totalTime"`
+			AvgTimePerMove float64 `json:"avgTimePerMove"`
+			PiecesCaptured int     `json:"piecesCaptured"`
+			KingsCaptured  int     `json:"kingsCaptured"`
+			KingsPromoted  int     `json:"kingsPromoted"`
+			Combos         int     `json:"combos"`
+			PerfectGame    bool    `json:"perfectGame"`
+			StreakCount    int     `json:"streakCount"`
+			TotalScore     int     `json:"totalScore"`
+			OldElo         int     `json:"oldElo"`
+			NewElo         int     `json:"newElo"`
+			EloDelta       int     `json:"eloDelta"`
+		}
+		var b Body
+		if err := c.Bind().Body(&b); err != nil {
+			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "ข้อมูลไม่ถูกต้อง"})
+		}
+		if b.Won != "win" && b.Won != "lose" && b.Won != "draw" {
+			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": `won ต้องเป็น "win", "lose" หรือ "draw"`})
+		}
+
+		stats := database.GameStats{
+			GameID:         uuid.NewString(),
+			UserID:         b.UserID,
+			OpponentID:     b.OpponentID,
+			Won:            b.Won,
+			TotalTime:      b.TotalTime,
+			AvgTimePerMove: b.AvgTimePerMove,
+			PiecesCaptured: b.PiecesCaptured,
+			KingsCaptured:  b.KingsCaptured,
+			KingsPromoted:  b.KingsPromoted,
+			Combos:         b.Combos,
+			PerfectGame:    b.PerfectGame,
+			StreakCount:    b.StreakCount,
+			TotalScore:     b.TotalScore,
+			OldElo:         b.OldElo,
+			NewElo:         b.NewElo,
+			EloDelta:       b.EloDelta,
+		}
+		if err := database.SaveGameStats(&stats); err != nil {
+			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "บันทึกสถิติไม่สำเร็จ"})
+		}
+
+		return c.Status(fiber.StatusCreated).JSON(fiber.Map{
+			"message": "บันทึกสถิติสำเร็จ",
+			"gameId":  stats.GameID,
 		})
 	})
 

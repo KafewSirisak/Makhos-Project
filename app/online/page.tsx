@@ -60,11 +60,11 @@ const PlayOnlinePage: FC = () => {
 
       if (type === "game_start") {
         sessionStorage.setItem("sessionId", data.sessionID);
-        sessionStorage.setItem("myColor", "black");
+        sessionStorage.setItem("myColor", data.color || "black");
         sessionStorage.setItem("opponent", data.opponent);
-            
-        // ไปหน้ารอก่อน ไม่ใช่ play เลย
-        router.push(`/online/join?roomCode=${roomCode.trim()}&opponent=${data.opponent}`);
+
+        // ไปหน้าเดียวกับฝั่งคนสร้างห้อง เข้าเกมทันทีทั้งคู่พร้อมกัน
+        router.push("/online/play");
       }
       if (type === "error") {
         setError(data.message);
