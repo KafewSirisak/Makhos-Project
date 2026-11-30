@@ -5,8 +5,13 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import {
   Board, Move, Piece, createBoard, getAllMoves,
-  countPieces, isRed, isKing,
+  countPieces, isRed, isKing, numberBoardToBoard,
 } from "@/app/lib/makhos";
+
+// ── แปลงกระดานจาก server (ตัวเลข) → Piece ของ client ─────────────────────────
+// server: 0=ว่าง 1=แดง 2=ดำ 3=แดงคุน 4=ดำคุน (ตรงกับ numberBoardToBoard ใน makhos.ts)
+const fromServerBoard = (b: number[][]): Board =>
+  numberBoardToBoard(b, createBoard());
 
 // ── Main Component ────────────────────────────────────────────────────────────
 const Home: FC = () => {
@@ -119,11 +124,15 @@ const Home: FC = () => {
       return;
     }
 
+    // กัน React Strict Mode (dev) รัน effect 2 รอบแล้วเปิด WebSocket ซ้ำ
+    let cancelled = false;
+
     fetch(`${process.env.NEXT_PUBLIC_BACKEND_URL}/me`, {
       headers: { Authorization: `Bearer ${token}` },
     })
       .then(r => r.ok ? r.json() : Promise.reject(new Error(`/me returned ${r.status}`)))
       .then(d => {
+        if (cancelled) return;
         setMyId(d.id);
         myIdRef.current = d.id;
         const name = d.name ?? "คุณ";
@@ -132,11 +141,16 @@ const Home: FC = () => {
         connectWebSocket(name, sessionId);
       })
       .catch((err) => {
+        if (cancelled) return;
         console.error("โหลดข้อมูลผู้เล่นไม่สำเร็จ:", err);
         setWsError("โหลดข้อมูลผู้เล่นไม่สำเร็จ");
       });
 
-    return () => wsRef.current?.close();
+    return () => {
+      cancelled = true;
+      wsRef.current?.close();
+      wsRef.current = null;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -160,7 +174,7 @@ const Home: FC = () => {
         myColorRef.current = data.color;
         setMyColor(data.color);
         setOpponentName(data.opponent || "คู่ต่อสู้");
-        if (data.board) setBoard(data.board);
+        if (data.board) setBoard(fromServerBoard(data.board));
         const t = data.turn ?? "red";
         turnRef.current = t;
         setTurn(t);
@@ -168,9 +182,10 @@ const Home: FC = () => {
       }
 
       if (type === "move_made") {
+        const nb = fromServerBoard(data.board);
         setBoard(prev => {
           const before = countPieces(prev);
-          const after = countPieces(data.board);
+          const after = countPieces(nb);
           if (data.by === "red") {
             const diff = before.black - after.black;
             if (diff > 0) setCapturedBlack(p => [...p, ...Array(diff).fill("b")]);
@@ -178,11 +193,21 @@ const Home: FC = () => {
             const diff = before.red - after.red;
             if (diff > 0) setCapturedRed(p => [...p, ...Array(diff).fill("r")]);
           }
-          return data.board;
+          return nb;
         });
         turnRef.current = data.turn;
         setTurn(data.turn);
-        checkGameEnd(data.board);
+        checkGameEnd(nb);
+      }
+
+      // server ปฏิเสธการเดิน — sync กระดานกลับ ไม่ล็อกหน้าจอ
+      if (type === "move_rejected") {
+        console.warn("move rejected:", data?.message);
+        setBoard(fromServerBoard(data.board));
+        turnRef.current = data.turn;
+        setTurn(data.turn);
+        setSelected(null);
+        setValidMoves([]);
       }
 
       if (type === "game_over") {
@@ -208,6 +233,7 @@ const Home: FC = () => {
       });
     };
   }, [submitGameResult, checkGameEnd]);
+
   const handleClick = (row: number, col: number) => {
     if (gameOver || status !== "playing" || !myColor) return;
     if (turn !== myColor) return;
@@ -231,18 +257,15 @@ const Home: FC = () => {
         return tr === row && tc === col;
       });
       if (move) {
-        const [fr, fc] = move.path[0];
-        const [tr, tc] = move.path[move.path.length - 1];
-
         setSelected(null);
         setValidMoves([]);
 
+        // ส่ง path ทั้งเส้น เพื่อให้ server จัดการกินหลายตัว/คุน/เลื่อนขั้นได้ถูกต้อง
         wsRef.current?.send(JSON.stringify({
           type: "move",
           payload: {
             sessionId: sessionIdRef.current,
-            fromRow: fr, fromCol: fc,
-            toRow: tr, toCol: tc,
+            path: move.path,
           },
         }));
         // หมายเหตุ: ไม่ apply board เองที่นี่ — รอ server ส่ง "move_made" กลับมาแล้วค่อย setBoard
@@ -260,6 +283,12 @@ const Home: FC = () => {
 
   const myTurn = myColor !== null && turn === myColor && status === "playing" && !gameOver;
 
+  // ฝั่งดำหมุนกระดาน 180° ให้หมากของตัวเองอยู่ข้างล่างเหมือนฝั่งแดง
+  const flip = myColor === "black";
+  const bottomColor: "red" | "black" = flip ? "black" : "red";
+  const topColor: "red" | "black" = flip ? "red" : "black";
+  const capturedOf = (c: "red" | "black") => (c === "red" ? capturedRed : capturedBlack);
+
   const renderOverlay = () => {
     if (wsError) return <Overlay emoji="⚠️" text="เชื่อมต่อไม่สำเร็จ" sub={wsError} />;
     if (status === "connecting") return <Overlay emoji="🔌" text="กำลังเชื่อมต่อ..." />;
@@ -272,7 +301,7 @@ const Home: FC = () => {
     <div style={s.page}>
       {renderOverlay()}
       <div style={s.container}>
-        <CapturedBar pieces={capturedBlack} color="black" />
+        <CapturedBar pieces={capturedOf(topColor)} color={topColor} />
 
         <div style={s.timerBox}>
           <span style={s.timerText}>
@@ -291,14 +320,19 @@ const Home: FC = () => {
 
         <div style={s.boardWrapper}>
           <div style={s.board}>
-            {board.map((rowArr, row) =>
-              rowArr.map((piece, col) => {
+            {Array.from({ length: 8 }, (_, dr) =>
+              Array.from({ length: 8 }, (_, dc) => {
+                // dr/dc = ตำแหน่งที่แสดงบนจอ, row/col = ตำแหน่งจริงบนกระดาน (ใช้กับ logic และส่งให้ server)
+                // หมุน 180° ช่องมืดยังเป็นช่องมืดเหมือนเดิม เพราะ (7-r)+(7-c) กับ r+c เป็นคู่/คี่เหมือนกัน
+                const row = flip ? 7 - dr : dr;
+                const col = flip ? 7 - dc : dc;
+                const piece = board[row][col];
                 const isDark = (row + col) % 2 === 1;
                 const selCell = isSelected(row, col);
                 const destCell = isValidDest(row, col);
                 return (
                   <div
-                    key={`${row}-${col}`}
+                    key={`${dr}-${dc}`}
                     onClick={() => handleClick(row, col)}
                     style={{
                       ...s.cell,
@@ -325,7 +359,7 @@ const Home: FC = () => {
           </div>
         </div>
 
-        <CapturedBar pieces={capturedRed} color="red" />
+        <CapturedBar pieces={capturedOf(bottomColor)} color={bottomColor} />
       </div>
 
       <Profile position="left" name={opponentName} id={opponentId ? `#${opponentId}` : "..."} color={myColor === "red" ? "black" : "red"} />
