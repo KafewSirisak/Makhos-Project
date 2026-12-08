@@ -29,10 +29,10 @@ const ProfilePage: FC = () => {
 
   const fetchAll = (token: string) => {
     // ดึงข้อมูล user + avatar
-    fetch("http://localhost:8000/me", {
+    fetch(`${process.env.NEXT_PUBLIC_BACKEND_URL}/me`, {
       headers: { Authorization: `Bearer ${token}` },
     })
-      .then(r => r.ok ? r.json() : Promise.reject())
+      .then(r => r.ok ? r.json() : Promise.reject(new Error(`/me returned ${r.status}`)))
       .then(data => {
         setUser({ name: data.name, id: String(data.id) })
         // avatar เป็น base64 data URL หรือ path
@@ -42,10 +42,13 @@ const ProfilePage: FC = () => {
           setAvatar("/profile.avif")
         }
       })
-      .catch(() => router.push("/lobby"))
+      .catch((err) => {
+        console.error("Profile /me failed:", err)
+        router.push("/lobby")
+      })
 
     // ดึงสถิติ + ประวัติ
-    fetch("http://localhost:8000/user/stats", {
+    fetch(`${process.env.NEXT_PUBLIC_BACKEND_URL}/user/stats`, {
       headers: { Authorization: `Bearer ${token}` },
     })
       .then(r => r.ok ? r.json() : Promise.reject())
@@ -73,7 +76,7 @@ const ProfilePage: FC = () => {
     if (fileValue) formData.append("avatar", fileValue)
 
     try {
-      const res = await fetch("http://localhost:8000/user/update", {
+      const res = await fetch(`${process.env.NEXT_PUBLIC_BACKEND_URL}/user/update`, {
         method: "PUT",
         headers: { Authorization: `Bearer ${token}` },
         body: formData,

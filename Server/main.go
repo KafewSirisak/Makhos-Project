@@ -5,12 +5,15 @@ import (
 	"io"
 	"strings"
 	"math"
+	"os"
+	"log"
 
 	"github.com/KafewSirisak/Makhos-Project/Server/database"
 	"github.com/gofiber/fiber/v3"
 	"github.com/gofiber/fiber/v3/middleware/cors"
 	"github.com/gofiber/fiber/v3/middleware/static"
 	"github.com/golang-jwt/jwt/v5"
+	"github.com/google/uuid"
 	"github.com/joho/godotenv"
 	"golang.org/x/crypto/bcrypt"
 )
@@ -58,14 +61,17 @@ func main() {
 	}
 
 	app.Use(cors.New(cors.Config{
-		AllowOrigins: []string{"https://makhosb.wattanapong.com"},
+		AllowOrigins: []string{
+			"https://makhosb.wattanapong.com",
+			"http://localhost:3000",
+		},
 		AllowHeaders: []string{"Origin, Content-Type, Accept, Authorization"},
 	}))
 
 	app.Use("/app", static.New("./app"))
 
 	database.ConnectDB()
-	database.DB.AutoMigrate(&database.User{}, &database.GameResult{}, &database.Feedback{})
+	database.DB.AutoMigrate(&database.User{}, &database.GameResult{}, &database.Feedback{}, &database.GameStats{})
 
 	// ── Auth ──────────────────────────────────────────────────────────────────
 
@@ -230,24 +236,101 @@ func main() {
 		})
 	})
 
+	// POST /game/stats — บันทึกสถิติละเอียดต่อเกม (เวลาที่ใช้, จำนวนหมากที่กิน, combo ฯลฯ)
+	app.Post("/game/stats", func(c fiber.Ctx) error {
+		type Body struct {
+			UserID         uint    `json:"userId"`
+			OpponentID     uint    `json:"opponentId"`
+			Won            string  `json:"won"` // "win" | "lose" | "draw"
+			TotalTime      int     `json:"totalTime"`
+			AvgTimePerMove float64 `json:"avgTimePerMove"`
+			PiecesCaptured int     `json:"piecesCaptured"`
+			KingsCaptured  int     `json:"kingsCaptured"`
+			KingsPromoted  int     `json:"kingsPromoted"`
+			Combos         int     `json:"combos"`
+			PerfectGame    bool    `json:"perfectGame"`
+			StreakCount    int     `json:"streakCount"`
+			TotalScore     int     `json:"totalScore"`
+			OldElo         int     `json:"oldElo"`
+			NewElo         int     `json:"newElo"`
+			EloDelta       int     `json:"eloDelta"`
+		}
+		var b Body
+		if err := c.Bind().Body(&b); err != nil {
+			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "ข้อมูลไม่ถูกต้อง"})
+		}
+		if b.Won != "win" && b.Won != "lose" && b.Won != "draw" {
+			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": `won ต้องเป็น "win", "lose" หรือ "draw"`})
+		}
+
+		stats := database.GameStats{
+			GameID:         uuid.NewString(),
+			UserID:         b.UserID,
+			OpponentID:     b.OpponentID,
+			Won:            b.Won,
+			TotalTime:      b.TotalTime,
+			AvgTimePerMove: b.AvgTimePerMove,
+			PiecesCaptured: b.PiecesCaptured,
+			KingsCaptured:  b.KingsCaptured,
+			KingsPromoted:  b.KingsPromoted,
+			Combos:         b.Combos,
+			PerfectGame:    b.PerfectGame,
+			StreakCount:    b.StreakCount,
+			TotalScore:     b.TotalScore,
+			OldElo:         b.OldElo,
+			NewElo:         b.NewElo,
+			EloDelta:       b.EloDelta,
+		}
+		if err := database.SaveGameStats(&stats); err != nil {
+			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "บันทึกสถิติไม่สำเร็จ"})
+		}
+
+		return c.Status(fiber.StatusCreated).JSON(fiber.Map{
+			"message": "บันทึกสถิติสำเร็จ",
+			"gameId":  stats.GameID,
+		})
+	})
+
 	// ── Feedback ──────────────────────────────────────────────────────────────
 
 	app.Post("/feedback", func(c fiber.Ctx) error {
-		type FeedbackRequest struct {
-			UserID  uint   `json:"userId"`
-			Message string `json:"message"`
-		}
-
-		var req FeedbackRequest
-		if err := c.Bind().Body(&req); err != nil {
+		message := c.FormValue("message")
+		if strings.TrimSpace(message) == "" {
 			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-				"error": "ข้อมูลไม่ถูกต้อง",
+				"error": "กรุณากรอกข้อความ",
 			})
 		}
 
+		// userId ไม่บังคับ — ถ้ามี token แนบมาก็ผูก feedback กับ user นั้น ถ้าไม่มีก็ส่งแบบ guest ได้ (userId = 0)
+		var userID uint
+		if id, err := getUserIDFromToken(c); err == nil {
+			userID = id
+		}
+
+		imagePath := ""
+		if file, err := c.FormFile("image"); err == nil {
+			f, err := file.Open()
+			if err != nil {
+				return c.Status(500).JSON(fiber.Map{"error": "อ่านไฟล์ไม่ได้"})
+			}
+			defer f.Close()
+
+			data, err := io.ReadAll(f)
+			if err != nil {
+				return c.Status(500).JSON(fiber.Map{"error": "อ่านข้อมูลรูปไม่ได้"})
+			}
+
+			mimeType := file.Header.Get("Content-Type")
+			if mimeType == "" {
+				mimeType = "image/jpeg"
+			}
+			imagePath = "data:" + mimeType + ";base64," + base64.StdEncoding.EncodeToString(data)
+		}
+
 		feedback := database.Feedback{
-			UserID:  req.UserID,
-			Message: req.Message,
+			UserID:    userID,
+			Message:   message,
+			ImagePath: imagePath,
 		}
 
 		if err := database.DB.Create(&feedback).Error; err != nil {

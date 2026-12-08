@@ -42,7 +42,9 @@ type GameSession struct {
 	Board     [8][8]int
 	Turn      string
 	StartedAt time.Time
-	Done      bool	
+	Done      bool
+	RedDisconnectTimer *time.Timer
+	BlkDisconnectTimer *time.Timer
 }
 
 type WSMessage struct {
@@ -108,6 +110,8 @@ func (h *Hub) endSession(sessionID string) {
 	defer h.mu.Unlock()
 	if s, ok := h.sessions[sessionID]; ok {
 		s.Done = true
+		if s.RedDisconnectTimer != nil { s.RedDisconnectTimer.Stop() }
+		if s.BlkDisconnectTimer != nil { s.BlkDisconnectTimer.Stop() }
 		if s.RoomCode != "" {
 			delete(h.rooms, s.RoomCode)
 		}
@@ -202,6 +206,7 @@ func gameWSHandler(w http.ResponseWriter, r *http.Request) {
 			sendJSON(p, "error", map[string]string{"message": "invalid message format"})
 			continue
 		}
+		log.Printf("ws recv from %s (%s): type=%s", p.Name, p.ID, msg.Type)
 
 		switch msg.Type {
 		case "create_room":
@@ -225,6 +230,32 @@ func gameWSHandler(w http.ResponseWriter, r *http.Request) {
   			     }
   			 }
     handleJoinRoom(p, body.RoomCode)
+
+		case "rejoin":
+			var body struct {
+				SessionID string `json:"sessionId"`
+			}
+			if err := json.Unmarshal(msg.Payload, &body); err != nil {
+				var raw string
+				if err2 := json.Unmarshal(msg.Payload, &raw); err2 != nil {
+					sendJSON(p, "error", map[string]string{"message": "invalid payload"})
+					continue
+				}
+				if err3 := json.Unmarshal([]byte(raw), &body); err3 != nil {
+					sendJSON(p, "error", map[string]string{"message": "invalid payload"})
+					continue
+				}
+			}
+			handleRejoin(p, body.SessionID)
+
+		case "game_over":
+			var body struct {
+				SessionID string `json:"sessionId"`
+				Winner    string `json:"winner"`
+			}
+			if err := json.Unmarshal(msg.Payload, &body); err == nil {
+				handleClientGameOver(p, body.SessionID, body.Winner)
+			}
 
 		case "queue":
 			handleQueue(p)
@@ -335,7 +366,94 @@ func handleJoinRoom(p *Player, roomCode string) {
 	})
 }
 
-// ─── Matchmaking ──────────────────────────────────────────────────────────────
+// handleRejoin — ใช้ตอนหน้า /online/play เปิด WebSocket connection ใหม่
+// (connection เดิมตอนสร้าง/เข้าห้องถูกปิดไปตอนเปลี่ยนหน้าแล้ว) แล้วอยากต่อกลับเข้า session เดิม
+// จับคู่ด้วยชื่อผู้เล่น (Name) เพราะตอนนี้ /ws/game ยังไม่ตรวจ JWT จริง
+// ⚠️ ข้อจำกัด: ถ้ามีผู้เล่น 2 คนใช้ชื่อซ้ำกัน จะจับคู่ผิดได้ — ควรผูกกับ userId จริงในอนาคต
+func handleRejoin(p *Player, sessionID string) {
+	log.Printf("rejoin attempt: player=%s sessionID=%s", p.Name, sessionID)
+
+	session, ok := hub.getSession(sessionID)
+	if !ok {
+		log.Printf("rejoin failed: session %s not found", sessionID)
+		sendJSON(p, "error", map[string]string{"message": "ไม่พบเกมนี้ อาจจบไปแล้ว"})
+		return
+	}
+
+	hub.mu.Lock()
+	color := ""
+	var opponentName string
+	redName, blkName := "-", "-"
+	if session.PlayerRed != nil { redName = session.PlayerRed.Name }
+	if session.PlayerBlk != nil { blkName = session.PlayerBlk.Name }
+
+	if session.PlayerRed != nil && session.PlayerRed.Name == p.Name {
+		session.PlayerRed.Conn = p.Conn
+		session.PlayerRed.ID = p.ID
+		color = "red"
+		if session.RedDisconnectTimer != nil {
+			session.RedDisconnectTimer.Stop()
+			session.RedDisconnectTimer = nil
+		}
+		if session.PlayerBlk != nil {
+			opponentName = session.PlayerBlk.Name
+		}
+	} else if session.PlayerBlk != nil && session.PlayerBlk.Name == p.Name {
+		session.PlayerBlk.Conn = p.Conn
+		session.PlayerBlk.ID = p.ID
+		color = "black"
+		if session.BlkDisconnectTimer != nil {
+			session.BlkDisconnectTimer.Stop()
+			session.BlkDisconnectTimer = nil
+		}
+		if session.PlayerRed != nil {
+			opponentName = session.PlayerRed.Name
+		}
+	}
+	hub.mu.Unlock()
+
+	if color == "" {
+		log.Printf("rejoin failed: name mismatch — incoming=%q session.red=%q session.black=%q", p.Name, redName, blkName)
+		sendJSON(p, "error", map[string]string{"message": "คุณไม่ได้อยู่ในเกมนี้"})
+		return
+	}
+	p.Status = StatusPlaying
+	log.Printf("rejoin success: player=%s color=%s sessionID=%s", p.Name, color, sessionID)
+
+	// ส่ง game_start กลับไปเพื่อ sync สถานะปัจจุบันทั้งหมด (กระดาน, ตา, คู่แข่ง)
+	sendJSON(p, "game_start", map[string]any{
+		"color":     color,
+		"opponent":  opponentName,
+		"sessionID": session.ID,
+		"board":     session.Board,
+		"turn":      session.Turn,
+		"roomCode":  session.RoomCode,
+	})
+}
+
+// handleClientGameOver — client ฝั่งใดฝั่งหนึ่งตรวจพบว่าเกมจบแล้ว (หมากถูกกินหมด/เดินไม่ได้)
+// แล้วแจ้งมาให้ broadcast บอกอีกฝั่งด้วย (เชื่อผลจาก client เป็นหลักในตอนนี้)
+func handleClientGameOver(p *Player, sessionID, winnerColor string) {
+	session, ok := hub.getSession(sessionID)
+	if !ok || session.Done {
+		return // จบไปแล้ว หรือไม่มี session นี้ — เงียบไว้ ไม่ต้อง error
+	}
+
+	var winnerName string
+	if winnerColor == "red" && session.PlayerRed != nil {
+		winnerName = session.PlayerRed.Name
+	} else if winnerColor == "black" && session.PlayerBlk != nil {
+		winnerName = session.PlayerBlk.Name
+	}
+
+	broadcastSession(session, "game_over", map[string]any{
+		"reason": "finished",
+		"winner": winnerName,
+	})
+	hub.endSession(sessionID)
+}
+
+
 
 func (h *Hub) tryMatchmake(p *Player) *GameSession {
 	h.mu.Lock()
@@ -487,7 +605,7 @@ func handleDisconnect(p *Player) {
 	session := findPlayerSession(p)
 	if session == nil { return }
 
-	// ถ้ายังรอเพื่อนอยู่ (PlayerBlk ยังไม่เข้า) — ลบห้องออก
+	// ถ้ายังรอเพื่อนอยู่ (PlayerBlk ยังไม่เข้า) — ลบห้องออกได้เลย ไม่ต้องรอ
 	if session.PlayerBlk == nil {
 		hub.mu.Lock()
 		delete(hub.rooms, session.RoomCode)
@@ -496,17 +614,80 @@ func handleDisconnect(p *Player) {
 		return
 	}
 
-	winner := session.PlayerRed
-	if session.PlayerRed != nil && session.PlayerRed.ID == p.ID {
-		winner = session.PlayerBlk
-	}
-	if winner == nil { return }
+	// มีคู่แข่งแล้ว — connection นี้อาจหลุดเพราะกำลังเปลี่ยนหน้าไป /online/play
+	// เพื่อ rejoin เข้าเกมเดิม (ไม่ใช่หลุดจริง) ให้รอสักพักก่อนตัดสินว่าแพ้
+	log.Printf("player %s disconnected mid-game (session %s) — waiting for rejoin", p.Name, session.ID)
+	scheduleForfeitIfNoRejoin(session, p)
+}
 
-	broadcastSession(session, "game_over", map[string]any{
-		"reason": "disconnect",
-		"winner": winner.Name,
+// scheduleForfeitIfNoRejoin — รอ 15 วินาทีให้ผู้เล่นที่หลุดกลับมา rejoin ก่อนตัดสินว่าแพ้จริง
+// (ยกเลิก timer นี้อัตโนมัติถ้า handleRejoin สำเร็จก่อนครบเวลา)
+func scheduleForfeitIfNoRejoin(session *GameSession, disconnected *Player) {
+	const graceSec = 15
+
+	hub.mu.Lock()
+	color := ""
+	if session.PlayerRed != nil && session.PlayerRed.ID == disconnected.ID {
+		color = "red"
+	} else if session.PlayerBlk != nil && session.PlayerBlk.ID == disconnected.ID {
+		color = "black"
+	}
+	if color == "" {
+		hub.mu.Unlock()
+		return // rejoin ไปแล้วตั้งแต่ก่อนถึงตรงนี้ (ID ถูกแทนที่แล้ว) ไม่ต้องทำอะไรต่อ
+	}
+	disconnectedAtID := disconnected.ID
+	hub.mu.Unlock()
+
+	timer := time.AfterFunc(graceSec*time.Second, func() {
+		hub.mu.RLock()
+		s, ok := hub.sessions[session.ID]
+		hub.mu.RUnlock()
+		if !ok || s.Done {
+			return
+		}
+
+		hub.mu.RLock()
+		stillDisconnected := false
+		if color == "red" && s.PlayerRed != nil && s.PlayerRed.ID == disconnectedAtID {
+			stillDisconnected = true
+		}
+		if color == "black" && s.PlayerBlk != nil && s.PlayerBlk.ID == disconnectedAtID {
+			stillDisconnected = true
+		}
+		hub.mu.RUnlock()
+		if !stillDisconnected {
+			return // rejoin สำเร็จไปแล้วในระหว่างนี้
+		}
+
+		winner := s.PlayerRed
+		if color == "red" {
+			winner = s.PlayerBlk
+		}
+		if winner == nil {
+			return
+		}
+		log.Printf("session %s: %s ไม่ rejoin ภายในเวลาที่กำหนด — ตัดสินแพ้", s.ID, color)
+		broadcastSession(s, "game_over", map[string]any{
+			"reason": "disconnect",
+			"winner": winner.Name,
+		})
+		hub.endSession(s.ID)
 	})
-	hub.endSession(session.ID)
+
+	hub.mu.Lock()
+	if color == "red" {
+		if session.RedDisconnectTimer != nil {
+			session.RedDisconnectTimer.Stop()
+		}
+		session.RedDisconnectTimer = timer
+	} else {
+		if session.BlkDisconnectTimer != nil {
+			session.BlkDisconnectTimer.Stop()
+		}
+		session.BlkDisconnectTimer = timer
+	}
+	hub.mu.Unlock()
 }
 
 func abs(x int) int {
