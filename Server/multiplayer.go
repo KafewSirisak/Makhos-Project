@@ -7,6 +7,7 @@ import (
 	"math/rand"
 	"net/http"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/gofiber/fiber/v3"
@@ -25,6 +26,15 @@ const (
 	StatusPlaying PlayerStatus = "playing"
 )
 
+// รหัสช่องบนกระดาน (ฝั่ง client ต้องแปลงให้ตรงกับ type Piece — ดู SERVER_TO_PIECE ใน page.tsx)
+const (
+	cellEmpty = 0
+	redMan    = 1
+	blackMan  = 2
+	redKing   = 3
+	blackKing = 4
+)
+
 type Player struct {
 	ID     string
 	UserID uint
@@ -32,19 +42,24 @@ type Player struct {
 	Conn   *websocket.Conn
 	Status PlayerStatus
 	mu     sync.Mutex
+	Closed atomic.Bool // true เมื่อ connection นี้หลุดแล้ว
 }
 
 type GameSession struct {
-	ID        string
-	RoomCode  string
-	PlayerRed *Player
-	PlayerBlk *Player
-	Board     [8][8]int
-	Turn      string
-	StartedAt time.Time
-	Done      bool
+	mu                 sync.Mutex // ล็อกตอนเดินหมาก กันสองผู้เล่นแก้กระดานพร้อมกัน
+	ID                 string
+	RoomCode           string
+	PlayerRed          *Player
+	PlayerBlk          *Player
+	Board              [8][8]int
+	Turn               string
+	StartedAt          time.Time
+	TurnStartedAt      time.Time // เวลาที่เทิร์นปัจจุบันเริ่ม (ว่าง = ใช้ StartedAt) — ดู turntimer.go
+	Done               bool
 	RedDisconnectTimer *time.Timer
 	BlkDisconnectTimer *time.Timer
+	RedRejoined        bool // ช่องแดงถูก rejoin เข้ามาจากหน้า /online/play แล้วหรือยัง
+	BlkRejoined        bool // ช่องดำเช่นเดียวกัน
 }
 
 type WSMessage struct {
@@ -109,14 +124,24 @@ func (h *Hub) endSession(sessionID string) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if s, ok := h.sessions[sessionID]; ok {
+		s.mu.Lock() // handleMove/handleTurnTimeout อ่าน Done ภายใต้ s.mu — ต้องเขียนภายใต้ล็อกเดียวกัน
 		s.Done = true
-		if s.RedDisconnectTimer != nil { s.RedDisconnectTimer.Stop() }
-		if s.BlkDisconnectTimer != nil { s.BlkDisconnectTimer.Stop() }
+		s.mu.Unlock()
+		if s.RedDisconnectTimer != nil {
+			s.RedDisconnectTimer.Stop()
+		}
+		if s.BlkDisconnectTimer != nil {
+			s.BlkDisconnectTimer.Stop()
+		}
 		if s.RoomCode != "" {
 			delete(h.rooms, s.RoomCode)
 		}
-		if s.PlayerRed != nil { s.PlayerRed.Status = StatusIdle }
-		if s.PlayerBlk != nil { s.PlayerBlk.Status = StatusIdle }
+		if s.PlayerRed != nil {
+			s.PlayerRed.Status = StatusIdle
+		}
+		if s.PlayerBlk != nil {
+			s.PlayerBlk.Status = StatusIdle
+		}
 	}
 	delete(h.sessions, sessionID)
 }
@@ -129,15 +154,21 @@ func generateRoomCode() string {
 // ─── Board ────────────────────────────────────────────────────────────────────
 
 func initBoard() [8][8]int {
+	// ต้องตรงกับ createBoard() ใน app/lib/makhos.ts: หมากฝั่งละ 2 แถว บนช่องมืด (row+col เป็นเลขคี่)
+	// ดำ = แถว 0-1 (บน), แดง = แถว 6-7 (ล่าง)
 	var b [8][8]int
-	for row := 0; row < 3; row++ {
-		for col := 0; col < 8; col++ {
-			if (row+col)%2 == 1 { b[row][col] = 2 }
+	for col := 0; col < 8; col++ {
+		if (0+col)%2 == 1 {
+			b[0][col] = blackMan
 		}
-	}
-	for row := 5; row < 8; row++ {
-		for col := 0; col < 8; col++ {
-			if (row+col)%2 == 1 { b[row][col] = 1 }
+		if (1+col)%2 == 1 {
+			b[1][col] = blackMan
+		}
+		if (6+col)%2 == 1 {
+			b[6][col] = redMan
+		}
+		if (7+col)%2 == 1 {
+			b[7][col] = redMan
 		}
 	}
 	return b
@@ -146,7 +177,9 @@ func initBoard() [8][8]int {
 // ─── Send helpers ─────────────────────────────────────────────────────────────
 
 func sendJSON(p *Player, msgType string, payload any) {
-	if p == nil || p.Conn == nil { return }
+	if p == nil || p.Conn == nil {
+		return
+	}
 	data, _ := json.Marshal(payload)
 	msg := WSMessage{Type: msgType, Payload: data}
 	raw, _ := json.Marshal(msg)
@@ -172,7 +205,9 @@ func gameWSHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	playerName := r.URL.Query().Get("name")
-	if playerName == "" { playerName = "Anonymous" }
+	if playerName == "" {
+		playerName = "Anonymous"
+	}
 	playerID := uuid.NewString()
 
 	p := &Player{
@@ -197,6 +232,7 @@ func gameWSHandler(w http.ResponseWriter, r *http.Request) {
 	for {
 		_, raw, err := conn.ReadMessage()
 		if err != nil {
+			p.Closed.Store(true)
 			handleDisconnect(p)
 			return
 		}
@@ -213,23 +249,23 @@ func gameWSHandler(w http.ResponseWriter, r *http.Request) {
 			handleCreateRoom(p)
 
 		case "join_room":
-  		 var body struct {
-  			     RoomCode string `json:"roomCode"`
-  			 }
-  			 // msg.Payload คือ json.RawMessage — ต้อง Unmarshal ตรงๆ
-  			 if err := json.Unmarshal(msg.Payload, &body); err != nil {
-  			     // ลอง parse เป็น string ก่อน (กรณี payload เป็น escaped string)
-  			     var raw string
-  			     if err2 := json.Unmarshal(msg.Payload, &raw); err2 != nil {
-  			         sendJSON(p, "error", map[string]string{"message": "invalid payload"})
-  			         continue
-  			     }
-  			     if err3 := json.Unmarshal([]byte(raw), &body); err3 != nil {
-  			         sendJSON(p, "error", map[string]string{"message": "invalid payload"})
-  			         continue
-  			     }
-  			 }
-    handleJoinRoom(p, body.RoomCode)
+			var body struct {
+				RoomCode string `json:"roomCode"`
+			}
+			// msg.Payload คือ json.RawMessage — ต้อง Unmarshal ตรงๆ
+			if err := json.Unmarshal(msg.Payload, &body); err != nil {
+				// ลอง parse เป็น string ก่อน (กรณี payload เป็น escaped string)
+				var raw string
+				if err2 := json.Unmarshal(msg.Payload, &raw); err2 != nil {
+					sendJSON(p, "error", map[string]string{"message": "invalid payload"})
+					continue
+				}
+				if err3 := json.Unmarshal([]byte(raw), &body); err3 != nil {
+					sendJSON(p, "error", map[string]string{"message": "invalid payload"})
+					continue
+				}
+			}
+			handleJoinRoom(p, body.RoomCode)
 
 		case "rejoin":
 			var body struct {
@@ -270,6 +306,14 @@ func gameWSHandler(w http.ResponseWriter, r *http.Request) {
 
 		case "forfeit":
 			handleForfeit(p)
+
+		case "timeout":
+			var body struct {
+				SessionID string `json:"sessionId"`
+			}
+			if err := json.Unmarshal(msg.Payload, &body); err == nil {
+				handleTurnTimeout(p, body.SessionID)
+			}
 
 		case "ping":
 			sendJSON(p, "pong", map[string]int64{"ts": time.Now().UnixMilli()})
@@ -384,12 +428,42 @@ func handleRejoin(p *Player, sessionID string) {
 	color := ""
 	var opponentName string
 	redName, blkName := "-", "-"
-	if session.PlayerRed != nil { redName = session.PlayerRed.Name }
-	if session.PlayerBlk != nil { blkName = session.PlayerBlk.Name }
+	if session.PlayerRed != nil {
+		redName = session.PlayerRed.Name
+	}
+	if session.PlayerBlk != nil {
+		blkName = session.PlayerBlk.Name
+	}
 
-	if session.PlayerRed != nil && session.PlayerRed.Name == p.Name {
-		session.PlayerRed.Conn = p.Conn
-		session.PlayerRed.ID = p.ID
+	matchRed := session.PlayerRed != nil && session.PlayerRed.Name == p.Name
+	matchBlk := session.PlayerBlk != nil && session.PlayerBlk.Name == p.Name
+
+	// เลือกช่องที่จะเข้า — ถ้าชื่อซ้ำกันทั้งสองช่อง (เช่นทดสอบด้วยบัญชีเดียวกัน 2 เบราว์เซอร์)
+	// ให้เลือกช่องที่ยังไม่ถูก rejoin ก่อน ถ้าถูก rejoin ครบแล้ว (เช่น refresh หน้า)
+	// ให้เลือกช่องที่ connection เดิมหลุดไปแล้ว
+	takeRed, takeBlk := false, false
+	switch {
+	case matchRed && matchBlk:
+		switch {
+		case !session.RedRejoined:
+			takeRed = true
+		case !session.BlkRejoined:
+			takeBlk = true
+		case session.PlayerRed.Closed.Load():
+			takeRed = true
+		case session.PlayerBlk.Closed.Load():
+			takeBlk = true
+		}
+	case matchRed:
+		takeRed = true
+	case matchBlk:
+		takeBlk = true
+	}
+
+	if takeRed {
+		// แทนที่ทั้ง Player (เดิมแก้แค่ Conn/ID ทำให้ mutex คนละตัวเขียน conn เดียวกัน)
+		session.PlayerRed = p
+		session.RedRejoined = true
 		color = "red"
 		if session.RedDisconnectTimer != nil {
 			session.RedDisconnectTimer.Stop()
@@ -398,9 +472,9 @@ func handleRejoin(p *Player, sessionID string) {
 		if session.PlayerBlk != nil {
 			opponentName = session.PlayerBlk.Name
 		}
-	} else if session.PlayerBlk != nil && session.PlayerBlk.Name == p.Name {
-		session.PlayerBlk.Conn = p.Conn
-		session.PlayerBlk.ID = p.ID
+	} else if takeBlk {
+		session.PlayerBlk = p
+		session.BlkRejoined = true
 		color = "black"
 		if session.BlkDisconnectTimer != nil {
 			session.BlkDisconnectTimer.Stop()
@@ -421,12 +495,16 @@ func handleRejoin(p *Player, sessionID string) {
 	log.Printf("rejoin success: player=%s color=%s sessionID=%s", p.Name, color, sessionID)
 
 	// ส่ง game_start กลับไปเพื่อ sync สถานะปัจจุบันทั้งหมด (กระดาน, ตา, คู่แข่ง)
+	session.mu.Lock()
+	board, turn := session.Board, session.Turn
+	session.mu.Unlock()
+
 	sendJSON(p, "game_start", map[string]any{
 		"color":     color,
 		"opponent":  opponentName,
 		"sessionID": session.ID,
-		"board":     session.Board,
-		"turn":      session.Turn,
+		"board":     board,
+		"turn":      turn,
 		"roomCode":  session.RoomCode,
 	})
 }
@@ -452,8 +530,6 @@ func handleClientGameOver(p *Player, sessionID, winnerColor string) {
 	})
 	hub.endSession(sessionID)
 }
-
-
 
 func (h *Hub) tryMatchmake(p *Player) *GameSession {
 	h.mu.Lock()
@@ -490,7 +566,9 @@ func handleQueue(p *Player) {
 	sendJSON(p, "queued", map[string]string{"message": "Looking for an opponent…"})
 
 	session := hub.tryMatchmake(p)
-	if session == nil { return }
+	if session == nil {
+		return
+	}
 
 	sendJSON(session.PlayerRed, "game_start", map[string]any{
 		"color": "red", "opponent": session.PlayerBlk.Name,
@@ -505,21 +583,114 @@ func handleQueue(p *Player) {
 // ─── Move ─────────────────────────────────────────────────────────────────────
 
 type MovePayload struct {
-	SessionID string `json:"sessionId"`
-	FromRow   int    `json:"fromRow"`
-	FromCol   int    `json:"fromCol"`
-	ToRow     int    `json:"toRow"`
-	ToCol     int    `json:"toCol"`
+	SessionID string   `json:"sessionId"`
+	Path      [][2]int `json:"path"` // [[row,col], ...] จุดเริ่ม → จุดลงจอดของแต่ละจังหวะ
+}
+
+func pieceColour(pc int) string {
+	switch pc {
+	case redMan, redKing:
+		return "red"
+	case blackMan, blackKing:
+		return "black"
+	}
+	return ""
+}
+
+func sign(x int) int {
+	if x < 0 {
+		return -1
+	}
+	if x > 0 {
+		return 1
+	}
+	return 0
+}
+
+// applyPath เดินตาม path บนสำเนากระดาน พร้อมตรวจความถูกต้องพื้นฐาน
+// (กฎเต็ม เช่น บังคับกิน ยังตรวจที่ client ด้วย getAllMoves)
+// คืน errMsg ว่าง = สำเร็จ
+func applyPath(board [8][8]int, colour string, path [][2]int) ([8][8]int, string) {
+	if len(path) < 2 {
+		return board, "เส้นทางไม่ถูกต้อง"
+	}
+	for _, pt := range path {
+		if pt[0] < 0 || pt[0] > 7 || pt[1] < 0 || pt[1] > 7 {
+			return board, "ตำแหน่งนอกกระดาน"
+		}
+	}
+
+	cr, cc := path[0][0], path[0][1]
+	piece := board[cr][cc]
+	if piece == cellEmpty || pieceColour(piece) != colour {
+		return board, "ไม่ใช่หมากของคุณ"
+	}
+	king := piece == redKing || piece == blackKing
+	board[cr][cc] = cellEmpty
+
+	for _, pt := range path[1:] {
+		tr, tc := pt[0], pt[1]
+		dr, dc := tr-cr, tc-cc
+		dist := abs(dr)
+		if dist == 0 || dist != abs(dc) {
+			return board, "ต้องเดินทแยงเท่านั้น"
+		}
+		if board[tr][tc] != cellEmpty {
+			return board, "ช่องปลายทางไม่ว่าง"
+		}
+		if !king && dist > 2 {
+			return board, "เดินไกลเกินไป"
+		}
+		if !king && dist == 1 &&
+			((colour == "red" && dr > 0) || (colour == "black" && dr < 0)) {
+			return board, "หมากธรรมดาเดินถอยหลังไม่ได้"
+		}
+
+		sr, sc := sign(dr), sign(dc)
+		capR, capC := -1, -1
+		for i := 1; i < dist; i++ {
+			r, c := cr+sr*i, cc+sc*i
+			mid := board[r][c]
+			if mid == cellEmpty {
+				continue
+			}
+			if pieceColour(mid) == colour || capR != -1 {
+				return board, "ทางถูกขวาง"
+			}
+			capR, capC = r, c
+		}
+		if !king && dist == 2 && capR == -1 {
+			return board, "ต้องกระโดดข้ามหมากคู่ต่อสู้"
+		}
+		if capR != -1 {
+			board[capR][capC] = cellEmpty
+		}
+		cr, cc = tr, tc
+	}
+
+	// เลื่อนขั้นเป็นคุนเมื่อจบที่แถวสุดท้าย
+	if piece == redMan && cr == 0 {
+		piece = redKing
+	}
+	if piece == blackMan && cr == 7 {
+		piece = blackKing
+	}
+	board[cr][cc] = piece
+	return board, ""
 }
 
 func handleMove(p *Player, mv MovePayload) {
 	session, ok := hub.getSession(mv.SessionID)
 	if !ok {
-		sendJSON(p, "error", map[string]string{"message": "session not found"})
+		sendJSON(p, "error", map[string]string{"message": "ไม่พบเกมนี้"})
 		return
 	}
+
+	session.mu.Lock()
+	defer session.mu.Unlock()
+
 	if session.Done {
-		sendJSON(p, "error", map[string]string{"message": "game already over"})
+		sendJSON(p, "error", map[string]string{"message": "เกมจบแล้ว"})
 		return
 	}
 
@@ -533,40 +704,34 @@ func handleMove(p *Player, mv MovePayload) {
 		return
 	}
 
+	// ปฏิเสธแล้วส่งกระดานจริงกลับไป sync (ไม่ใช้ type "error" เพราะ client จะล็อกหน้าจอ)
+	reject := func(msg string) {
+		sendJSON(p, "move_rejected", map[string]any{
+			"message": msg,
+			"board":   session.Board,
+			"turn":    session.Turn,
+		})
+	}
+
 	if session.Turn != colour {
-		sendJSON(p, "error", map[string]string{"message": "not your turn"})
+		reject("ยังไม่ใช่ตาของคุณ")
 		return
 	}
 
-	piece := session.Board[mv.FromRow][mv.FromCol]
-	if piece == 0 {
-		sendJSON(p, "error", map[string]string{"message": "no piece at source"})
+	newBoard, errMsg := applyPath(session.Board, colour, mv.Path)
+	if errMsg != "" {
+		reject(errMsg)
 		return
 	}
 
-	session.Board[mv.ToRow][mv.ToCol] = piece
-	session.Board[mv.FromRow][mv.FromCol] = 0
-
-	if abs(mv.ToRow-mv.FromRow) == 2 {
-		midRow := (mv.FromRow + mv.ToRow) / 2
-		midCol := (mv.FromCol + mv.ToCol) / 2
-		session.Board[midRow][midCol] = 0
-	}
-
-	if session.Turn == "red" {
-		session.Turn = "black"
-	} else {
-		session.Turn = "red"
-	}
+	session.Board = newBoard
+	session.switchTurn()
 
 	broadcastSession(session, "move_made", map[string]any{
 		"board": session.Board,
 		"turn":  session.Turn,
-		"move": map[string]int{
-			"fromRow": mv.FromRow, "fromCol": mv.FromCol,
-			"toRow": mv.ToRow, "toCol": mv.ToCol,
-		},
-		"by": colour,
+		"path":  mv.Path,
+		"by":    colour,
 	})
 }
 
@@ -586,13 +751,17 @@ func findPlayerSession(p *Player) *GameSession {
 
 func handleForfeit(p *Player) {
 	session := findPlayerSession(p)
-	if session == nil { return }
+	if session == nil {
+		return
+	}
 
 	winner := session.PlayerRed
 	if session.PlayerRed != nil && session.PlayerRed.ID == p.ID {
 		winner = session.PlayerBlk
 	}
-	if winner == nil { return }
+	if winner == nil {
+		return
+	}
 
 	broadcastSession(session, "game_over", map[string]any{
 		"reason": "forfeit",
@@ -603,7 +772,9 @@ func handleForfeit(p *Player) {
 
 func handleDisconnect(p *Player) {
 	session := findPlayerSession(p)
-	if session == nil { return }
+	if session == nil {
+		return
+	}
 
 	// ถ้ายังรอเพื่อนอยู่ (PlayerBlk ยังไม่เข้า) — ลบห้องออกได้เลย ไม่ต้องรอ
 	if session.PlayerBlk == nil {
@@ -634,7 +805,7 @@ func scheduleForfeitIfNoRejoin(session *GameSession, disconnected *Player) {
 	}
 	if color == "" {
 		hub.mu.Unlock()
-		return // rejoin ไปแล้วตั้งแต่ก่อนถึงตรงนี้ (ID ถูกแทนที่แล้ว) ไม่ต้องทำอะไรต่อ
+		return // rejoin ไปแล้วตั้งแต่ก่อนถึงตรงนี้ (Player ถูกแทนที่แล้ว) ไม่ต้องทำอะไรต่อ
 	}
 	disconnectedAtID := disconnected.ID
 	hub.mu.Unlock()
@@ -691,6 +862,8 @@ func scheduleForfeitIfNoRejoin(session *GameSession, disconnected *Player) {
 }
 
 func abs(x int) int {
-	if x < 0 { return -x }
+	if x < 0 {
+		return -x
+	}
 	return x
 }

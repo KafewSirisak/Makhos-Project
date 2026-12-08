@@ -5,15 +5,14 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import {
   Board, Move, Piece, createBoard, getAllMoves,
-  countPieces, isRed, isKing,
+  countPieces, isRed, isKing, numberBoardToBoard,
 } from "@/app/lib/makhos";
 
-<<<<<<< HEAD
 type Color = "red" | "black";
 
 // ── กติกาใหม่: เวลาและคะแนน ───────────────────────────────────────────────────
+// TURN_LIMIT ต้องเท่ากับ turnLimit ใน Server/turntimer.go (server เป็นคนตัดสินว่าหมดเวลาจริง)
 const TURN_LIMIT = 60;          // เวลาต่อเทิร์น (วินาที)
-const TIMEOUT_GRACE_MS = 3000;  // รอข้อความ timeout จากคู่ต่อสู้ก่อนข้ามเทิร์นเอง
 
 const SCORE = {
   CAPTURE_NORMAL: 5,            // กินหมากธรรมดา
@@ -23,19 +22,18 @@ const SCORE = {
   WIN_NO_PIECE_LOST: 50,        // ชนะโดยไม่เสียหมากเลย
 } as const;
 
-// ── WebSocket message types ───────────────────────────────────────────────────
-type WsMsg =
-  | { type: "waiting" }
-  | { type: "matched"; color: Color; opponentId: number; opponentName: string }
-  | { type: "move"; from: [number, number]; to: [number, number] }
-  | { type: "timeout"; color: Color }
-  | { type: "game_over"; winner: Color }
-  | { type: "opponent_disconnected" };
+// ── แปลงกระดานจาก server (ตัวเลข) → Piece ของ client ─────────────────────────
+// server: 0=ว่าง 1=แดง 2=ดำ 3=แดงคุน 4=ดำคุน (ตรงกับ numberBoardToBoard ใน makhos.ts)
+const fromServerBoard = (b: number[][]): Board =>
+  numberBoardToBoard(b, createBoard());
 
-// ── คำนวณคะแนนของการเดิน 1 ตา (เทียบกระดานก่อน/หลัง) ─────────────────────────
+// ── คำนวณคะแนนของการเดิน 1 ตา (เทียบกระดานก่อน/หลังที่ server ยืนยันแล้ว) ──────────
 const ownerOf = (p: Piece): Color => (isRed(p) ? "red" : "black");
 
-const scoreMove = (before: Board, after: Board, move: Move, mover: Color): number => {
+const countKings = (b: Board, color: Color): number =>
+  b.flat().filter(p => p && isKing(p) && ownerOf(p) === color).length;
+
+const scoreMove = (before: Board, after: Board, mover: Color): number => {
   const captured: Piece[] = [];
   for (let r = 0; r < before.length; r++) {
     for (let c = 0; c < before[r].length; c++) {
@@ -51,17 +49,12 @@ const scoreMove = (before: Board, after: Board, move: Move, mover: Color): numbe
     points += isKing(p) ? SCORE.CAPTURE_KING : normalValue;
   }
 
-  const [fr, fc] = move.path[0];
-  const [tr, tc] = move.path[move.path.length - 1];
-  const from = before[fr][fc];
-  const to = after[tr][tc];
-  if (from && to && !isKing(from) && isKing(to)) points += SCORE.PROMOTE_TO_KING;
+  // คุนของผู้เดินเพิ่มขึ้น = มีหมากเลื่อนขั้น (1 ตาเลื่อนขั้นได้ไม่เกิน 1 ตัว)
+  if (countKings(after, mover) > countKings(before, mover)) points += SCORE.PROMOTE_TO_KING;
 
   return points;
 };
 
-=======
->>>>>>> 04a7bfe0e2cace35f5a0a8d21540551c42633661
 // ── Main Component ────────────────────────────────────────────────────────────
 const Home: FC = () => {
   const router = useRouter();
@@ -94,22 +87,16 @@ const Home: FC = () => {
   const myColorRef = useRef<Color | null>(null);
   const myIdRef = useRef<number | null>(null);
   const opponentIdRef = useRef<number | null>(null);
-<<<<<<< HEAD
   const turnRef = useRef<Color>("red");
   const boardRef = useRef<Board>(board);
   const gameOverRef = useRef(false);
   const scoresRef = useRef<Record<Color, number>>({ red: 0, black: 0 });
   const lostRef = useRef<Record<Color, number>>({ red: 0, black: 0 }); // จำนวนหมากที่ถูกกิน
-  const finalizedRef = useRef(false);
-  const graceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const finalizedRef = useRef(false);  // โบนัสคนชนะ คิดครั้งเดียวต่อเกม
+  const submittedRef = useRef(false);  // ส่งผล ELO ครั้งเดียวต่อเกม
   const noticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-=======
-  const turnRef = useRef<"red" | "black">("red");
   const sessionIdRef = useRef<string | null>(null);
   const myNameRef = useRef<string>("คุณ");
->>>>>>> 04a7bfe0e2cace35f5a0a8d21540551c42633661
-
-  useEffect(() => { gameOverRef.current = gameOver; }, [gameOver]);
 
   // timer ทั้งเกม
   const [time, setTime] = useState(0);
@@ -123,7 +110,6 @@ const Home: FC = () => {
 
   const wsRef = useRef<WebSocket | null>(null);
 
-<<<<<<< HEAD
   // ── helpers ────────────────────────────────────────────────────────────────
   const showNotice = useCallback((text: string) => {
     setNotice(text);
@@ -137,16 +123,10 @@ const Home: FC = () => {
     setScores(scoresRef.current);
   }, []);
 
-  const switchTurn = useCallback(() => {
-    const next: Color = turnRef.current === "red" ? "black" : "red";
-    turnRef.current = next;
-    setTurn(next);
-  }, []);
-
-  // เดินหมาก 1 ตา: อัปเดตกระดาน / หมากที่ถูกกิน / คะแนน (ใช้ทั้งฝั่งเราและฝั่งคู่ต่อสู้)
-  const commitMove = useCallback((move: Move, mover: Color): Board => {
+  // รับกระดานที่ server ยืนยันแล้วหลังมีการเดิน: อัปเดตกระดาน / หมากที่ถูกกิน / คะแนน
+  // (ใช้กับทั้งการเดินของเราและของคู่ต่อสู้ — ทั้งสองฝั่งได้กระดานเดียวกันจึงคิดคะแนนตรงกัน)
+  const applyServerMove = useCallback((after: Board, mover: Color) => {
     const before = boardRef.current;
-    const after = applyMove(before, move);
     const victim: Color = mover === "red" ? "black" : "red";
 
     const lost = countPieces(before)[victim] - countPieces(after)[victim];
@@ -156,7 +136,7 @@ const Home: FC = () => {
       lostRef.current = { ...lostRef.current, [victim]: lostRef.current[victim] + lost };
     }
 
-    const pts = scoreMove(before, after, move, mover);
+    const pts = scoreMove(before, after, mover);
     if (pts > 0) {
       addScore(mover, pts);
       showNotice(`${mover === myColorRef.current ? "คุณ" : "คู่ต่อสู้"} +${pts} คะแนน`);
@@ -164,7 +144,6 @@ const Home: FC = () => {
 
     boardRef.current = after;
     setBoard(after);
-    return after;
   }, [addScore, showNotice]);
 
   // โบนัสคนชนะ (คิดครั้งเดียวต่อเกม)
@@ -174,73 +153,38 @@ const Home: FC = () => {
     if (lostRef.current[winner] === 0) addScore(winner, SCORE.WIN_NO_PIECE_LOST);
   }, [addScore]);
 
-  // ── หมดเวลาเทิร์น ──────────────────────────────────────────────────────────
-  const handleTurnTimeout = useCallback(() => {
-    const timedOut = turnRef.current;
-
-    if (timedOut === myColorRef.current) {
-      // เทิร์นของเราหมดเวลา → ข้ามเทิร์น แล้วแจ้งคู่ต่อสู้
-      wsRef.current?.send(JSON.stringify({ type: "timeout", color: timedOut }));
-      setSelected(null);
-      setValidMoves([]);
-      showNotice("หมดเวลา! ข้ามเทิร์นของคุณ");
-      switchTurn();
-    } else {
-      // เทิร์นคู่ต่อสู้หมดเวลา → รอข้อความ timeout จากเขา ถ้าไม่มาก็ข้ามเทิร์นเอง
-      graceRef.current = setTimeout(() => {
-        if (turnRef.current === timedOut && !gameOverRef.current) {
-          showNotice("คู่ต่อสู้หมดเวลา ถึงตาคุณ");
-          switchTurn();
-        }
-      }, TIMEOUT_GRACE_MS);
-    }
-  }, [showNotice, switchTurn]);
-
-  // นับถอยหลัง 60 วินาทีต่อเทิร์น (รีเซ็ตทุกครั้งที่เปลี่ยนเทิร์น)
+  // ── นับถอยหลัง 60 วินาทีต่อเทิร์น (รีเซ็ตทุกครั้งที่เปลี่ยนเทิร์น) ──────────────────
+  // หมดเวลา → ขอให้ server ข้ามเทิร์น (server ตรวจเวลาเองแล้วแจ้ง "turn_skipped" ให้ทั้งสองฝั่ง)
+  // ทั้งสองฝั่งส่งคำขอได้ ฝั่งที่ช้ากว่าจะถูก server เมิน ถ้าคำขอหายจะลองส่งซ้ำทุก 3 วินาที
   useEffect(() => {
     if (status !== "playing" || gameOver) return;
     const deadline = Date.now() + TURN_LIMIT * 1000;
     setTurnTime(TURN_LIMIT);
+    let lastRequest = 0;
 
     const t = setInterval(() => {
       const left = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
       setTurnTime(left);
-      if (left === 0) {
-        clearInterval(t);
-        handleTurnTimeout();
+      if (left === 0 && Date.now() - lastRequest >= 3000) {
+        lastRequest = Date.now();
+        wsRef.current?.send(JSON.stringify({
+          type: "timeout",
+          payload: { sessionId: sessionIdRef.current },
+        }));
       }
     }, 250);
 
-    return () => {
-      clearInterval(t);
-      if (graceRef.current) clearTimeout(graceRef.current);
-    };
-  }, [turn, status, gameOver, handleTurnTimeout]);
+    return () => clearInterval(t);
+  }, [turn, status, gameOver]);
 
-  // ── ดึง user info ──────────────────────────────────────────────────────────
-  useEffect(() => {
-    const token = localStorage.getItem("token");
-    if (!token) return;
-    fetch("http://localhost:8000/me", {
-      headers: { Authorization: `Bearer ${token}` },
-    })
-      .then(r => r.json())
-      .then(d => {
-        setMyId(d.id);
-        myIdRef.current = d.id;
-        setMyName(d.name ?? "คุณ");
-      })
-      .catch(console.error);
-  }, []);
-
-=======
->>>>>>> 04a7bfe0e2cace35f5a0a8d21540551c42633661
   // ── Submit ELO ────────────────────────────────────────────────────────────
   const submitGameResult = useCallback(async (winner: Color) => {
+    if (submittedRef.current) return;
     const uid = myIdRef.current;
     const color = myColorRef.current;
     const oid = opponentIdRef.current;
     if (!uid || !color || !oid) return; // opponentId ไม่รู้ (ดูหมายเหตุด้านล่าง) — ข้ามการบันทึก ELO
+    submittedRef.current = true;
     const token = localStorage.getItem("token");
     const won = winner === color;
     const myScore = scoresRef.current[color];
@@ -266,6 +210,16 @@ const Home: FC = () => {
     }
   }, [router]);
 
+  // ── จบเกม (เรียกซ้ำได้ ทำงานครั้งเดียว) ──────────────────────────────────────────
+  const endGame = useCallback((winner: Color) => {
+    if (gameOverRef.current) return;
+    gameOverRef.current = true;
+    finalizeScores(winner);
+    setGameOver(true);
+    setStatus("over");
+    submitGameResult(winner);
+  }, [finalizeScores, submitGameResult]);
+
   // ── Check Game End (ตรวจฝั่ง client แล้วแจ้ง server ให้ broadcast ให้อีกฝั่งด้วย) ──
   const checkGameEnd = useCallback((b: Board): boolean => {
     const { red, black } = countPieces(b);
@@ -274,64 +228,16 @@ const Home: FC = () => {
     const redLost = red === 0 || redMoves === 0;
     const blackLost = black === 0 || blackMoves === 0;
     if (redLost || blackLost) {
-<<<<<<< HEAD
       const winner: Color = blackLost ? "red" : "black";
-      wsRef.current?.send(JSON.stringify({ type: "game_over", winner }));
-      finalizeScores(winner);
-=======
-      const winner = blackLost ? "red" : "black";
       wsRef.current?.send(JSON.stringify({
         type: "game_over",
         payload: { sessionId: sessionIdRef.current, winner },
       }));
->>>>>>> 04a7bfe0e2cace35f5a0a8d21540551c42633661
-      setGameOver(true);
-      setStatus("over");
-      submitGameResult(winner);
+      endGame(winner);
       return true;
     }
     return false;
-  }, [submitGameResult, finalizeScores]);
-
-  // ── ดึง user info แล้วค่อยเปิด WebSocket (ต้องรู้ชื่อตัวเองก่อน เพราะ backend จับคู่ session ด้วยชื่อ) ──
-  useEffect(() => {
-    const token = localStorage.getItem("token");
-    const sessionId = sessionStorage.getItem("sessionId");
-    const storedOpponent = sessionStorage.getItem("opponent");
-
-    if (!sessionId) {
-      // เข้าหน้านี้ตรงๆ โดยไม่ได้ผ่านหน้าสร้าง/เข้าร่วมห้องมาก่อน
-      router.push("/online");
-      return;
-    }
-    sessionIdRef.current = sessionId;
-    if (storedOpponent) setOpponentName(storedOpponent);
-
-    if (!token) {
-      setWsError("กรุณาเข้าสู่ระบบก่อนเล่นออนไลน์");
-      return;
-    }
-
-    fetch(`${process.env.NEXT_PUBLIC_BACKEND_URL}/me`, {
-      headers: { Authorization: `Bearer ${token}` },
-    })
-      .then(r => r.ok ? r.json() : Promise.reject(new Error(`/me returned ${r.status}`)))
-      .then(d => {
-        setMyId(d.id);
-        myIdRef.current = d.id;
-        const name = d.name ?? "คุณ";
-        setMyName(name);
-        myNameRef.current = name;
-        connectWebSocket(name, sessionId);
-      })
-      .catch((err) => {
-        console.error("โหลดข้อมูลผู้เล่นไม่สำเร็จ:", err);
-        setWsError("โหลดข้อมูลผู้เล่นไม่สำเร็จ");
-      });
-
-    return () => wsRef.current?.close();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [endGame]);
 
   // ── เปิด WebSocket แล้ว rejoin เข้า session เดิม (session ถูกสร้างไว้แล้วตอนหน้าสร้าง/เข้าร่วมห้อง) ──
   const connectWebSocket = useCallback((name: string, sessionId: string) => {
@@ -353,70 +259,58 @@ const Home: FC = () => {
         myColorRef.current = data.color;
         setMyColor(data.color);
         setOpponentName(data.opponent || "คู่ต่อสู้");
-        if (data.board) setBoard(data.board);
-        const t = data.turn ?? "red";
+        if (data.board) {
+          const fb = fromServerBoard(data.board);
+          boardRef.current = fb;
+          setBoard(fb);
+        }
+        const t: Color = data.turn ?? "red";
         turnRef.current = t;
         setTurn(t);
         setStatus("playing");
       }
 
-<<<<<<< HEAD
-      if (msg.type === "move") {
-        // ผู้เดินคือเจ้าของเทิร์นปัจจุบัน (ต้องไม่ใช่เรา)
-        const mover = turnRef.current;
-        if (mover === myColorRef.current) return;
-
-        const prev = boardRef.current;
-        const matched = getAllMoves(prev, mover).find(m =>
-          m.path[0][0] === msg.from[0] &&
-          m.path[0][1] === msg.from[1] &&
-          m.path[m.path.length - 1][0] === msg.to[0] &&
-          m.path[m.path.length - 1][1] === msg.to[1]
-        );
-        if (!matched) return;
-
-        commitMove(matched, mover);
-        switchTurn();
-      }
-
-      if (msg.type === "timeout") {
-        // คู่ต่อสู้หมดเวลาในเทิร์นของเขา → ข้ามเทิร์น (กันซ้ำด้วยการเช็กเจ้าของเทิร์น)
-        if (msg.color !== myColorRef.current && turnRef.current === msg.color) {
-          showNotice("คู่ต่อสู้หมดเวลา ถึงตาคุณ");
-          switchTurn();
-        }
-      }
-
-      if (msg.type === "game_over") {
-        finalizeScores(msg.winner);
-=======
       if (type === "move_made") {
-        setBoard(prev => {
-          const before = countPieces(prev);
-          const after = countPieces(data.board);
-          if (data.by === "red") {
-            const diff = before.black - after.black;
-            if (diff > 0) setCapturedBlack(p => [...p, ...Array(diff).fill("b")]);
-          } else {
-            const diff = before.red - after.red;
-            if (diff > 0) setCapturedRed(p => [...p, ...Array(diff).fill("r")]);
-          }
-          return data.board;
-        });
+        // server เป็นผู้ตัดสินกระดานและเทิร์น — client แค่แสดงผลและคิดคะแนนจากกระดานที่ได้รับ
+        // (ไม่ทำ side effect ใน setBoard(prev => …) เพราะ React Strict Mode เรียกซ้ำ 2 รอบใน dev)
+        const nb = fromServerBoard(data.board);
+        applyServerMove(nb, data.by);
         turnRef.current = data.turn;
         setTurn(data.turn);
-        checkGameEnd(data.board);
+        checkGameEnd(nb);
+      }
+
+      // server ปฏิเสธการเดิน — sync กระดานกลับ ไม่ล็อกหน้าจอ
+      if (type === "move_rejected") {
+        console.warn("move rejected:", data?.message);
+        const fb = fromServerBoard(data.board);
+        boardRef.current = fb;
+        setBoard(fb);
+        turnRef.current = data.turn;
+        setTurn(data.turn);
+        setSelected(null);
+        setValidMoves([]);
+      }
+
+      // หมดเวลาเทิร์น — server ข้ามเทิร์นให้แล้ว
+      if (type === "turn_skipped") {
+        turnRef.current = data.turn;
+        setTurn(data.turn);
+        setSelected(null);
+        setValidMoves([]);
+        showNotice(
+          data.skipped === myColorRef.current
+            ? "หมดเวลา! ข้ามเทิร์นของคุณ"
+            : "คู่ต่อสู้หมดเวลา ถึงตาคุณ"
+        );
       }
 
       if (type === "game_over") {
->>>>>>> 04a7bfe0e2cace35f5a0a8d21540551c42633661
-        setGameOver(true);
-        setStatus("over");
-        const winnerColor: "red" | "black" =
+        const winnerColor: Color =
           data.winner === myNameRef.current
             ? (myColorRef.current ?? "red")
             : (myColorRef.current === "red" ? "black" : "red");
-        submitGameResult(winnerColor);
+        endGame(winnerColor);
       }
 
       if (type === "error") {
@@ -431,15 +325,58 @@ const Home: FC = () => {
         return prev;
       });
     };
-<<<<<<< HEAD
+  }, [applyServerMove, checkGameEnd, endGame, showNotice]);
 
-    return () => ws.close();
-  }, [submitGameResult, commitMove, switchTurn, showNotice, finalizeScores]);
+  // ── ดึง user info แล้วค่อยเปิด WebSocket (ต้องรู้ชื่อตัวเองก่อน เพราะ backend จับคู่ session ด้วยชื่อ) ──
+  useEffect(() => {
+    const token = localStorage.getItem("token");
+    const sessionId = sessionStorage.getItem("sessionId");
+    const storedOpponent = sessionStorage.getItem("opponent");
+
+    if (!sessionId) {
+      // เข้าหน้านี้ตรงๆ โดยไม่ได้ผ่านหน้าสร้าง/เข้าร่วมห้องมาก่อน
+      router.push("/online");
+      return;
+    }
+    sessionIdRef.current = sessionId;
+    if (storedOpponent) setOpponentName(storedOpponent);
+
+    if (!token) {
+      setWsError("กรุณาเข้าสู่ระบบก่อนเล่นออนไลน์");
+      return;
+    }
+
+    // กัน React Strict Mode (dev) รัน effect 2 รอบแล้วเปิด WebSocket ซ้ำ
+    let cancelled = false;
+
+    fetch(`${process.env.NEXT_PUBLIC_BACKEND_URL}/me`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+      .then(r => r.ok ? r.json() : Promise.reject(new Error(`/me returned ${r.status}`)))
+      .then(d => {
+        if (cancelled) return;
+        setMyId(d.id);
+        myIdRef.current = d.id;
+        const name = d.name ?? "คุณ";
+        setMyName(name);
+        myNameRef.current = name;
+        connectWebSocket(name, sessionId);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        console.error("โหลดข้อมูลผู้เล่นไม่สำเร็จ:", err);
+        setWsError("โหลดข้อมูลผู้เล่นไม่สำเร็จ");
+      });
+
+    return () => {
+      cancelled = true;
+      wsRef.current?.close();
+      wsRef.current = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // ── Handle Click ──────────────────────────────────────────────────────────
-=======
-  }, [submitGameResult, checkGameEnd]);
->>>>>>> 04a7bfe0e2cace35f5a0a8d21540551c42633661
   const handleClick = (row: number, col: number) => {
     if (gameOver || status !== "playing" || !myColor) return;
     if (turn !== myColor) return;
@@ -463,34 +400,19 @@ const Home: FC = () => {
         return tr === row && tc === col;
       });
       if (move) {
-<<<<<<< HEAD
-        const newBoard = commitMove(move, myColor);
         setSelected(null);
         setValidMoves([]);
 
-        const [fr, fc] = move.path[0];
-        const [tr, tc] = move.path[move.path.length - 1];
-        wsRef.current?.send(JSON.stringify({ type: "move", from: [fr, fc], to: [tr, tc] }));
-
-        if (!checkGameEnd(newBoard)) switchTurn();
-=======
-        const [fr, fc] = move.path[0];
-        const [tr, tc] = move.path[move.path.length - 1];
-
-        setSelected(null);
-        setValidMoves([]);
-
+        // ส่ง path ทั้งเส้น เพื่อให้ server จัดการกินหลายตัว/คุน/เลื่อนขั้นได้ถูกต้อง
         wsRef.current?.send(JSON.stringify({
           type: "move",
           payload: {
             sessionId: sessionIdRef.current,
-            fromRow: fr, fromCol: fc,
-            toRow: tr, toCol: tc,
+            path: move.path,
           },
         }));
         // หมายเหตุ: ไม่ apply board เองที่นี่ — รอ server ส่ง "move_made" กลับมาแล้วค่อย setBoard
         // (server เป็นฝ่ายอัปเดตกระดานจริง กัน desync ระหว่างผู้เล่น 2 ฝั่ง)
->>>>>>> 04a7bfe0e2cace35f5a0a8d21540551c42633661
         return;
       }
       setSelected(null);
@@ -506,6 +428,12 @@ const Home: FC = () => {
   const clockRunning = status === "playing" && !gameOver;
   const secondsFor = (c: Color) => (clockRunning && turn === c ? turnTime : TURN_LIMIT);
   const isActive = (c: Color) => clockRunning && turn === c;
+
+  // ฝั่งดำหมุนกระดาน 180° ให้หมากของตัวเองอยู่ข้างล่างเหมือนฝั่งแดง
+  const flip = myColor === "black";
+  const bottomColor: "red" | "black" = flip ? "black" : "red";
+  const topColor: "red" | "black" = flip ? "red" : "black";
+  const capturedOf = (c: "red" | "black") => (c === "red" ? capturedRed : capturedBlack);
 
   const renderOverlay = () => {
     if (wsError) return <Overlay emoji="⚠️" text="เชื่อมต่อไม่สำเร็จ" sub={wsError} />;
@@ -523,7 +451,7 @@ const Home: FC = () => {
       {renderOverlay()}
       {notice && <div style={s.notice}>{notice}</div>}
       <div style={s.container}>
-        <CapturedBar pieces={capturedBlack} color="black" />
+        <CapturedBar pieces={capturedOf(topColor)} color={topColor} />
 
         <div style={s.timerBox}>
           <span style={s.timerText}>
@@ -542,14 +470,19 @@ const Home: FC = () => {
 
         <div style={s.boardWrapper}>
           <div style={s.board}>
-            {board.map((rowArr, row) =>
-              rowArr.map((piece, col) => {
+            {Array.from({ length: 8 }, (_, dr) =>
+              Array.from({ length: 8 }, (_, dc) => {
+                // dr/dc = ตำแหน่งที่แสดงบนจอ, row/col = ตำแหน่งจริงบนกระดาน (ใช้กับ logic และส่งให้ server)
+                // หมุน 180° ช่องมืดยังเป็นช่องมืดเหมือนเดิม เพราะ (7-r)+(7-c) กับ r+c เป็นคู่/คี่เหมือนกัน
+                const row = flip ? 7 - dr : dr;
+                const col = flip ? 7 - dc : dc;
+                const piece = board[row][col];
                 const isDark = (row + col) % 2 === 1;
                 const selCell = isSelected(row, col);
                 const destCell = isValidDest(row, col);
                 return (
                   <div
-                    key={`${row}-${col}`}
+                    key={`${dr}-${dc}`}
                     onClick={() => handleClick(row, col)}
                     style={{
                       ...s.cell,
@@ -576,7 +509,7 @@ const Home: FC = () => {
           </div>
         </div>
 
-        <CapturedBar pieces={capturedRed} color="red" />
+        <CapturedBar pieces={capturedOf(bottomColor)} color={bottomColor} />
       </div>
 
       <Profile
