@@ -1,0 +1,21 @@
+{
+  "id": 4,
+  "version": 1,
+  "title": "ด่าน 4",
+  "goal": "win",
+  "toMove": "red",
+  "position": {
+    "red": [7, 22, 26, 30],
+    "redKings": [],
+    "black": [16, 21, 24],
+    "blackKings": [31]
+  },
+  "stars": { "three": 4, "two": 8 },
+  "rules": { "drawNoProgress": 10, "repetition": 3 },
+  "mainLine": [
+    { "red": "30-25", "black": "21x30" },
+    { "red": "7-3", "black": "30x23" },
+    { "red": "3-21", "black": "31x17" },
+    { "red": "21x14x27x20x11" }
+  ]
+}
