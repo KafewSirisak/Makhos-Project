@@ -1,0 +1,519 @@
+{
+  "seed": 1,
+  "generations": 60,
+  "games_per_generation": 24,
+  "accept_threshold": 15,
+  "tune_depth": 4,
+  "accepted": 1,
+  "default": {
+    "piece_value": 10.0,
+    "king_value": 20.0,
+    "advance": 1.5,
+    "center_col": 0.8,
+    "mobility": 0.5,
+    "edge_penalty": -0.6,
+    "capture_bonus": 6.0
+  },
+  "champion": {
+    "piece_value": 10.0,
+    "king_value": 20.6994,
+    "advance": 1.3734,
+    "center_col": 0.7411,
+    "mobility": 0.4847,
+    "edge_penalty": -0.696,
+    "capture_bonus": 6.3368
+  },
+  "validation": {
+    "tune_depth_vs_default": {
+      "games": 80,
+      "wins": 28,
+      "losses": 22,
+      "draws": 30,
+      "score": 43.0,
+      "score_pct": 53.8,
+      "ci95_pct": [
+        42.8,
+        64.7
+      ]
+    },
+    "depth6_vs_default": {
+      "games": 40,
+      "wins": 16,
+      "losses": 14,
+      "draws": 10,
+      "score": 21.0,
+      "score_pct": 52.5,
+      "ci95_pct": [
+        37.0,
+        68.0
+      ]
+    },
+    "budget150ms_vs_default": {
+      "games": 40,
+      "wins": 12,
+      "losses": 10,
+      "draws": 18,
+      "score": 21.0,
+      "score_pct": 52.5,
+      "ci95_pct": [
+        37.0,
+        68.0
+      ]
+    },
+    "depth6_vs_live_weights_json": {
+      "games": 40,
+      "wins": 28,
+      "losses": 2,
+      "draws": 10,
+      "score": 33.0,
+      "score_pct": 82.5,
+      "ci95_pct": [
+        70.7,
+        94.3
+      ]
+    },
+    "depth6_default_vs_live_weights_json": {
+      "games": 40,
+      "wins": 28,
+      "losses": 3,
+      "draws": 9,
+      "score": 32.5,
+      "score_pct": 81.2,
+      "ci95_pct": [
+        69.2,
+        93.3
+      ]
+    }
+  },
+  "history": [
+    {
+      "gen": 0,
+      "sigma": 0.25,
+      "accepted": false,
+      "score": 12.0,
+      "challenger": null
+    },
+    {
+      "gen": 1,
+      "sigma": 0.2325,
+      "accepted": false,
+      "score": 11.5,
+      "challenger": null
+    },
+    {
+      "gen": 2,
+      "sigma": 0.2162,
+      "accepted": false,
+      "score": 11.0,
+      "challenger": null
+    },
+    {
+      "gen": 3,
+      "sigma": 0.2011,
+      "accepted": false,
+      "score": 11.0,
+      "challenger": null
+    },
+    {
+      "gen": 4,
+      "sigma": 0.187,
+      "accepted": false,
+      "score": 14.0,
+      "challenger": null
+    },
+    {
+      "gen": 5,
+      "sigma": 0.1739,
+      "accepted": false,
+      "score": 9.5,
+      "challenger": null
+    },
+    {
+      "gen": 6,
+      "sigma": 0.1617,
+      "accepted": false,
+      "score": 13.0,
+      "challenger": null
+    },
+    {
+      "gen": 7,
+      "sigma": 0.1504,
+      "accepted": false,
+      "score": 11.0,
+      "challenger": null
+    },
+    {
+      "gen": 8,
+      "sigma": 0.1399,
+      "accepted": false,
+      "score": 13.5,
+      "challenger": null
+    },
+    {
+      "gen": 9,
+      "sigma": 0.1301,
+      "accepted": false,
+      "score": 13.0,
+      "challenger": null
+    },
+    {
+      "gen": 10,
+      "sigma": 0.121,
+      "accepted": false,
+      "score": 10.5,
+      "challenger": null
+    },
+    {
+      "gen": 11,
+      "sigma": 0.1125,
+      "accepted": false,
+      "score": 12.5,
+      "challenger": null
+    },
+    {
+      "gen": 12,
+      "sigma": 0.1046,
+      "accepted": false,
+      "score": 14.0,
+      "challenger": null
+    },
+    {
+      "gen": 13,
+      "sigma": 0.0973,
+      "accepted": false,
+      "score": 13.5,
+      "challenger": null
+    },
+    {
+      "gen": 14,
+      "sigma": 0.0905,
+      "accepted": false,
+      "score": 12.5,
+      "challenger": null
+    },
+    {
+      "gen": 15,
+      "sigma": 0.0842,
+      "accepted": false,
+      "score": 11.0,
+      "challenger": null
+    },
+    {
+      "gen": 16,
+      "sigma": 0.0783,
+      "accepted": true,
+      "score": 15.0,
+      "challenger": {
+        "piece_value": 10.0,
+        "king_value": 20.6994,
+        "advance": 1.3734,
+        "center_col": 0.7411,
+        "mobility": 0.4847,
+        "edge_penalty": -0.696,
+        "capture_bonus": 6.3368
+      }
+    },
+    {
+      "gen": 17,
+      "sigma": 0.1018,
+      "accepted": false,
+      "score": 11.5,
+      "challenger": null
+    },
+    {
+      "gen": 18,
+      "sigma": 0.0946,
+      "accepted": false,
+      "score": 12.0,
+      "challenger": null
+    },
+    {
+      "gen": 19,
+      "sigma": 0.088,
+      "accepted": false,
+      "score": 9.5,
+      "challenger": null
+    },
+    {
+      "gen": 20,
+      "sigma": 0.0819,
+      "accepted": false,
+      "score": 13.5,
+      "challenger": null
+    },
+    {
+      "gen": 21,
+      "sigma": 0.0761,
+      "accepted": false,
+      "score": 13.0,
+      "challenger": null
+    },
+    {
+      "gen": 22,
+      "sigma": 0.0708,
+      "accepted": false,
+      "score": 12.5,
+      "challenger": null
+    },
+    {
+      "gen": 23,
+      "sigma": 0.0658,
+      "accepted": false,
+      "score": 12.5,
+      "challenger": null
+    },
+    {
+      "gen": 24,
+      "sigma": 0.0612,
+      "accepted": false,
+      "score": 10.0,
+      "challenger": null
+    },
+    {
+      "gen": 25,
+      "sigma": 0.0569,
+      "accepted": false,
+      "score": 12.5,
+      "challenger": null
+    },
+    {
+      "gen": 26,
+      "sigma": 0.053,
+      "accepted": false,
+      "score": 13.0,
+      "challenger": null
+    },
+    {
+      "gen": 27,
+      "sigma": 0.0493,
+      "accepted": false,
+      "score": 12.5,
+      "challenger": null
+    },
+    {
+      "gen": 28,
+      "sigma": 0.0458,
+      "accepted": false,
+      "score": 12.0,
+      "challenger": null
+    },
+    {
+      "gen": 29,
+      "sigma": 0.0426,
+      "accepted": false,
+      "score": 13.5,
+      "challenger": null
+    },
+    {
+      "gen": 30,
+      "sigma": 0.04,
+      "accepted": false,
+      "score": 12.5,
+      "challenger": null
+    },
+    {
+      "gen": 31,
+      "sigma": 0.04,
+      "accepted": false,
+      "score": 11.5,
+      "challenger": null
+    },
+    {
+      "gen": 32,
+      "sigma": 0.04,
+      "accepted": false,
+      "score": 14.0,
+      "challenger": null
+    },
+    {
+      "gen": 33,
+      "sigma": 0.04,
+      "accepted": false,
+      "score": 12.0,
+      "challenger": null
+    },
+    {
+      "gen": 34,
+      "sigma": 0.04,
+      "accepted": false,
+      "score": 11.0,
+      "challenger": null
+    },
+    {
+      "gen": 35,
+      "sigma": 0.04,
+      "accepted": false,
+      "score": 14.5,
+      "challenger": null
+    },
+    {
+      "gen": 36,
+      "sigma": 0.04,
+      "accepted": false,
+      "score": 10.0,
+      "challenger": null
+    },
+    {
+      "gen": 37,
+      "sigma": 0.04,
+      "accepted": false,
+      "score": 11.0,
+      "challenger": null
+    },
+    {
+      "gen": 38,
+      "sigma": 0.04,
+      "accepted": false,
+      "score": 10.0,
+      "challenger": null
+    },
+    {
+      "gen": 39,
+      "sigma": 0.04,
+      "accepted": false,
+      "score": 12.5,
+      "challenger": null
+    },
+    {
+      "gen": 40,
+      "sigma": 0.04,
+      "accepted": false,
+      "score": 10.5,
+      "challenger": null
+    },
+    {
+      "gen": 41,
+      "sigma": 0.04,
+      "accepted": false,
+      "score": 13.0,
+      "challenger": null
+    },
+    {
+      "gen": 42,
+      "sigma": 0.04,
+      "accepted": false,
+      "score": 10.5,
+      "challenger": null
+    },
+    {
+      "gen": 43,
+      "sigma": 0.04,
+      "accepted": false,
+      "score": 12.0,
+      "challenger": null
+    },
+    {
+      "gen": 44,
+      "sigma": 0.04,
+      "accepted": false,
+      "score": 12.0,
+      "challenger": null
+    },
+    {
+      "gen": 45,
+      "sigma": 0.04,
+      "accepted": false,
+      "score": 13.5,
+      "challenger": null
+    },
+    {
+      "gen": 46,
+      "sigma": 0.04,
+      "accepted": false,
+      "score": 9.5,
+      "challenger": null
+    },
+    {
+      "gen": 47,
+      "sigma": 0.04,
+      "accepted": false,
+      "score": 13.0,
+      "challenger": null
+    },
+    {
+      "gen": 48,
+      "sigma": 0.04,
+      "accepted": false,
+      "score": 11.5,
+      "challenger": null
+    },
+    {
+      "gen": 49,
+      "sigma": 0.04,
+      "accepted": false,
+      "score": 11.0,
+      "challenger": null
+    },
+    {
+      "gen": 50,
+      "sigma": 0.04,
+      "accepted": false,
+      "score": 11.5,
+      "challenger": null
+    },
+    {
+      "gen": 51,
+      "sigma": 0.04,
+      "accepted": false,
+      "score": 12.0,
+      "challenger": null
+    },
+    {
+      "gen": 52,
+      "sigma": 0.04,
+      "accepted": false,
+      "score": 12.0,
+      "challenger": null
+    },
+    {
+      "gen": 53,
+      "sigma": 0.04,
+      "accepted": false,
+      "score": 12.0,
+      "challenger": null
+    },
+    {
+      "gen": 54,
+      "sigma": 0.04,
+      "accepted": false,
+      "score": 11.0,
+      "challenger": null
+    },
+    {
+      "gen": 55,
+      "sigma": 0.04,
+      "accepted": false,
+      "score": 12.0,
+      "challenger": null
+    },
+    {
+      "gen": 56,
+      "sigma": 0.04,
+      "accepted": false,
+      "score": 13.5,
+      "challenger": null
+    },
+    {
+      "gen": 57,
+      "sigma": 0.04,
+      "accepted": false,
+      "score": 9.5,
+      "challenger": null
+    },
+    {
+      "gen": 58,
+      "sigma": 0.04,
+      "accepted": false,
+      "score": 10.0,
+      "challenger": null
+    },
+    {
+      "gen": 59,
+      "sigma": 0.04,
+      "accepted": false,
+      "score": 13.5,
+      "challenger": null
+    }
+  ],
+  "elapsed_s": 911.1
+}

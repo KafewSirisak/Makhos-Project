@@ -1,7 +1,9 @@
 "use client";
 
-import { FC, useMemo } from "react";
+import { FC, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useProgress } from "@/app/lib/puzzle/progress";
+import { PUZZLES } from "@/app/lib/puzzle/registry";
 import styles from "./page.module.css";
 
 interface LevelData {
@@ -38,7 +40,17 @@ const Puzzle: FC = () => {
   const router = useRouter();
 
   // ตัวอย่าง: ผู้เล่นผ่านมาแล้ว 3 ด่าน จากทั้งหมด 10 ด่าน
-  const levels = useMemo(() => generateLevels(TOTAL_LEVELS, 3), []);
+  // ด่านที่มีข้อมูลโจทย์จริง (PUZZLES) อ่านดาวจากความคืบหน้าที่เก็บไว้ ด่านอื่นยังเป็นค่าตัวอย่างเดิม
+  const progress = useProgress();
+  const levels = useMemo(
+    () =>
+      generateLevels(TOTAL_LEVELS, 3).map((l) =>
+        PUZZLES[l.id] ? { ...l, unlocked: true, stars: (progress[l.id] ?? 0) as LevelData["stars"] } : l,
+      ),
+    [progress],
+  );
+  const [notice, setNotice] = useState<string | null>(null);
+  const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const positions = useMemo(() => levels.map((_, i) => getPos(i)), [levels]);
 
   const mapWidth = positions[positions.length - 1].x + 200;
@@ -59,7 +71,14 @@ const Puzzle: FC = () => {
 
   const handleSelectLevel = (level: LevelData) => {
     if (!level.unlocked) return;
-    router.push(`/play/${level.id}`);
+    if (!PUZZLES[level.id]) {
+      // ยังไม่มีข้อมูลโจทย์ของด่านนี้ (beta เปิดให้เล่นเฉพาะด่านที่มีใน PUZZLES)
+      setNotice(`ด่าน ${level.id} เร็วๆ นี้`);
+      if (noticeTimer.current) clearTimeout(noticeTimer.current);
+      noticeTimer.current = setTimeout(() => setNotice(null), 1800);
+      return;
+    }
+    router.push(`/puzzle/${level.id}`);
   };
 
   return (
@@ -68,10 +87,12 @@ const Puzzle: FC = () => {
       <img src="/pglobby.jpg" className={styles.background} alt="" />
 
       {/* ===== ปุ่มย้อนกลับ ===== */}
-      <button className={styles.backButton} onClick={() => router.back()}>
+      <button className={styles.backButton} onClick={() => router.push("/lobby")}>
         <img src="/btnre.png" className={styles.backButtonBg} alt="" />
         <img src="/retrun.png" className={styles.backIcon} alt="ย้อนกลับ" />
       </button>
+
+      {notice && <div className={styles.notice}>{notice}</div>}
 
       {/* ===== พื้นที่เลื่อนแมพด่าน ===== */}
       <div className={styles.scrollArea}>
